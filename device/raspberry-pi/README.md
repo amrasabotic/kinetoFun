@@ -146,7 +146,8 @@ takes over the display. Its length depends on the TV (about 2 to 3 seconds on an
 ## Checking a unit
 
 1. Open `chrome://gpu` and confirm WebGL reports hardware acceleration. Software rendering is too slow for the games.
-2. Open the TV page with `?handdebug=1` appended to read hand-tracking frame rate.
+2. Open the TV page with `?handdebug=1` appended to read hand-tracking frame rate. The panel
+   stays on, also across page changes, until the browser restarts; `?handdebug=0` turns it off.
 3. Confirm the webcam is seen: `v4l2-ctl --list-devices`.
 4. `journalctl -t kinetofun-kiosk` is empty on a healthy unit; a line there means the address in
    `/etc/kinetofun.env` was unusable and the kiosk fell back to another one.
