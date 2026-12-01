@@ -111,6 +111,21 @@ sed -i '/^XCURSOR_THEME=/d' "$LABWC_ENV"
 echo 'XCURSOR_THEME=kinetofun-blank' >> "$LABWC_ENV"
 chown "$KIOSK_USER:$KIOSK_USER" "$LABWC_ENV"
 
+# Case button: the desktop's own binding opens a Shutdown/Reboot/Logout window that a unit without
+# a mouse cannot close. labwc runs with -m, so this user file is read after the system one and its
+# binding for the same key wins. The desktop keeps logind away from the key (rpi-gui-nop).
+cat > "$USER_HOME/.config/labwc/rc.xml" <<'XML'
+<?xml version="1.0"?>
+<labwc_config>
+  <keyboard>
+    <keybind key="XF86PowerOff" onRelease="yes">
+      <action name="Execute" command="systemctl poweroff" />
+    </keybind>
+  </keyboard>
+</labwc_config>
+XML
+chown "$KIOSK_USER:$KIOSK_USER" "$USER_HOME/.config/labwc/rc.xml"
+
 # The desktop ignores the kernel video= setting and picks the TV's preferred mode (4K at 30 Hz on 4K sets).
 install -d -o "$KIOSK_USER" -g "$KIOSK_USER" "$USER_HOME/.config/kanshi"
 printf 'profile {\n  output * mode 1920x1080@60Hz\n}\n' > "$USER_HOME/.config/kanshi/config"

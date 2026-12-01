@@ -111,6 +111,10 @@ The loader's logo covers exactly the logo of the desktop background, so the hand
 background to the browser shows no jump. Regenerate `background.png` and keep the loader's logo
 width in step when the logo changes.
 
+One press of the case button shuts the unit down cleanly; the next press starts it again. The
+desktop's default for that button opens a window with Shutdown, Reboot and Logout, which a unit
+without a mouse cannot close. Holding the button for several seconds still cuts the power at once.
+
 Known: between the boot logo and the desktop the TV goes black for a moment while the desktop
 takes over the display. Its length depends on the TV (about 2 to 3 seconds on an older 1080p set).
 
@@ -129,6 +133,7 @@ takes over the display. Its length depends on the TV (about 2 to 3 seconds on an
 | `/usr/local/bin/kinetofun-kiosk` | Launcher that restarts Chromium if it exits or crashes |
 | `~/.config/labwc/autostart` | Starts the launcher with the desktop session |
 | `~/.config/labwc/environment` | Selects the transparent cursor theme |
+| `~/.config/labwc/rc.xml` | Case button: one press shuts the unit down |
 | `/usr/share/icons/kinetofun-blank` | The transparent cursor theme |
 | `~/.config/kanshi/config` | Desktop forced to 1920×1080 at 60 Hz to match the boot screen |
 | `/etc/xdg/labwc/autostart` | Logo background started first; desktop icons and taskbar lines commented out (uncomment them to get the normal desktop back) |
