@@ -31,9 +31,23 @@ if [[ ! "$WIFI_COUNTRY" =~ ^[A-Z]{2}$ ]]; then echo "Set the Wi-Fi country, for 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USER_HOME="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
 
+# Changes made on a protected system live in memory and are lost at the next restart.
+if [[ "$(findmnt -n -o FSTYPE /)" == "overlay" ]]; then
+  echo "The system is protected (read-only). Run: sudo kinetofun-protect off, restart, then run this again." >&2
+  exit 1
+fi
+
+# After "kinetofun-protect off" the boot partition is still read-only. Make it writable for this
+# run and put it back at the end, whatever happens in between.
+BOOT_DIR=/boot/firmware
+if mountpoint -q "$BOOT_DIR" && findmnt -n -o OPTIONS "$BOOT_DIR" | tr ',' '\n' | grep -qx ro; then
+  mount -o remount,rw "$BOOT_DIR"
+  trap 'mount -o remount,ro "$BOOT_DIR" || true' EXIT
+fi
+
 apt-get update
 apt-get install -y chromium v4l-utils plymouth plymouth-themes swaybg fonts-noto-color-emoji curl \
-  python3 qrencode iw dnsmasq-base
+  python3 qrencode iw dnsmasq-base overlayroot fdisk e2fsprogs
 
 raspi-config nonint do_wifi_country "$WIFI_COUNTRY"
 
@@ -49,6 +63,7 @@ cat > /etc/kinetofun.env <<ENV
 KF_URL='${BASE_URL}/tvsetup?device=${DEVICE_KEY}'
 KF_ORIGIN='${BASE_URL}'
 KF_DEVICE_KEY='${DEVICE_KEY}'
+KF_KIOSK_USER='${KIOSK_USER}'
 ENV
 
 # Clock: several NTP sources, plus a service that falls back to the site's time when NTP is blocked.
@@ -151,6 +166,9 @@ if [[ -f "$CMDLINE" ]]; then
   for opt in quiet splash loglevel=3 logo.nologo vt.global_cursor_default=0; do
     grep -qw "$opt" "$CMDLINE" || sed -i "1 s/\$/ $opt/" "$CMDLINE"
   done
+  # The system is writable here, so its start-up check must run. kinetofun-protect adds this word
+  # only together with the overlay; one left behind by a hand edit is removed.
+  sed -i '1 { s/^fsck\.mode=skip //; s/ fsck\.mode=skip$//; s/ fsck\.mode=skip / /g; }' "$CMDLINE"
 else
   echo "Set 1080p output manually: $CMDLINE not found." >&2
 fi
@@ -166,8 +184,49 @@ install -d "$THEME_DIR"
 install -m 0644 "$HERE/plymouth/kinetofun.plymouth" "$HERE/plymouth/kinetofun.script" "$HERE/plymouth/logo.png" "$THEME_DIR/"
 plymouth-set-default-theme -R kinetofun
 
+# Power-cut protection. The data area keeps the saved Wi-Fi networks and the browser profile;
+# swap and the journal stay in memory so nothing else writes to the card once the system is
+# read-only. The initramfs files create the data partition at the next start.
+STORAGE="$HERE/storage"
+install -d /usr/lib/kinetofun /etc/initramfs-tools/hooks /etc/initramfs-tools/scripts/local-premount
+install -m 0644 "$STORAGE/datapart.sh" /usr/lib/kinetofun/datapart.sh
+install -m 0755 "$STORAGE/initramfs-hook" /etc/initramfs-tools/hooks/kinetofun-datapart
+install -m 0755 "$STORAGE/initramfs-premount" /etc/initramfs-tools/scripts/local-premount/kinetofun-datapart
+install -m 0755 "$STORAGE/kinetofun-data.sh" /usr/local/sbin/kinetofun-data
+# In bin, not sbin: status needs no root and must be on a normal user's PATH.
+install -m 0755 "$STORAGE/kinetofun-protect.sh" /usr/local/bin/kinetofun-protect
+install -m 0644 "$STORAGE/kinetofun-data.service" /etc/systemd/system/kinetofun-data.service
+install -d /etc/systemd/journald.conf.d /etc/rpi/swap.conf.d
+install -m 0644 "$STORAGE/journald.conf" /etc/systemd/journald.conf.d/kinetofun.conf
+install -m 0644 "$STORAGE/rpi-swap.conf" /etc/rpi/swap.conf.d/kinetofun.conf
+systemctl daemon-reload
+systemctl enable kinetofun-data.service
+update-initramfs -u -k all
+
+# Arm the partition step: the kernel creates partition 3 once, at the next start. Only a unit
+# with no data area and no third partition is armed.
+NEXT_STEPS="Reboot to start the kiosk."
+if [[ -f /etc/kinetofun/datapart ]]; then
+  NEXT_STEPS="Reboot, then switch protection on again with: sudo kinetofun-protect on."
+elif [[ -f "$CMDLINE" ]]; then
+  BOOT_SOURCE="$(findmnt -n -o SOURCE "$BOOT_DIR" || true)"
+  BOOT_PART="${BOOT_SOURCE#/dev/}"
+  if [[ ! -e "/sys/class/block/$BOOT_PART/partition" ]]; then
+    echo "Data partition not armed: cannot tell which disk holds $BOOT_DIR." >&2
+  else
+    DISK="$(basename "$(dirname "$(readlink -f "/sys/class/block/$BOOT_PART")")")"
+    if [[ "$DISK" =~ [0-9]$ ]]; then DATA_PART="${DISK}p3"; else DATA_PART="${DISK}3"; fi
+    if [[ -e "/sys/class/block/$DATA_PART" ]]; then
+      echo "Data partition not armed: $DATA_PART already exists." >&2
+    else
+      grep -q 'kinetofun\.datapart=' "$CMDLINE" || sed -i "1 s/\$/ kinetofun.datapart=4096/" "$CMDLINE"
+      NEXT_STEPS="Reboot. The first start takes a few minutes longer while the data partition is made: do not unplug the unit. Then run: sudo kinetofun-protect on, reboot, and check with: kinetofun-protect status."
+    fi
+  fi
+fi
+
 # Log the kiosk user in without a password prompt and keep the screen on.
 raspi-config nonint do_boot_behaviour B4 || echo "Set desktop autologin manually in raspi-config." >&2
 raspi-config nonint do_blanking 1 || echo "Disable screen blanking manually in raspi-config." >&2
 
-echo "Done. Device key: $DEVICE_KEY. Wi-Fi country: $WIFI_COUNTRY. Reboot to start the kiosk."
+echo "Done. Device key: $DEVICE_KEY. Wi-Fi country: $WIFI_COUNTRY. $NEXT_STEPS"

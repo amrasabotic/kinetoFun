@@ -1,0 +1,16 @@
+[Unit]
+Description=KinetoFun data area (saved Wi-Fi networks and browser profile)
+# Ordered before everything that reads or writes what lives in the data area. Nothing requires
+# it: a unit whose data area fails still starts, and asks for Wi-Fi and pairing again.
+Before=NetworkManager.service display-manager.service kinetofun-provision.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# A stuck check must not hold the desktop forever.
+TimeoutStartSec=120
+EnvironmentFile=-/etc/kinetofun.env
+ExecStart=/usr/local/sbin/kinetofun-data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,43 @@
+#!/bin/sh
+# initramfs-tools hook: adds the tools and the library that the data
+# partition step needs to the initramfs. A missing tool is reported and
+# skipped; the step then does nothing at boot, and the initramfs is still
+# built so the unit keeps starting.
+
+PREREQ=""
+prereqs() {
+	echo "$PREREQ"
+}
+
+case "$1" in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+# shellcheck source=/dev/null
+. /usr/share/initramfs-tools/hook-functions
+
+for tool in sfdisk resize2fs e2fsck dumpe2fs; do
+	path=
+	for dir in /usr/sbin /sbin /usr/bin /bin; do
+		if [ -x "$dir/$tool" ]; then
+			path=$dir/$tool
+			break
+		fi
+	done
+	if [ -n "$path" ]; then
+		copy_exec "$path"
+	else
+		echo "kinetofun-datapart: $tool not found, the data partition step will not run" >&2
+	fi
+done
+
+if [ -r /usr/lib/kinetofun/datapart.sh ]; then
+	copy_file script /usr/lib/kinetofun/datapart.sh
+else
+	echo "kinetofun-datapart: /usr/lib/kinetofun/datapart.sh not found, the data partition step will not run" >&2
+fi
+
+exit 0

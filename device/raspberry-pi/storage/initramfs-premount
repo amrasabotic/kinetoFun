@@ -1,0 +1,57 @@
+#!/bin/sh
+# initramfs-tools local-premount script: creates the data partition once,
+# before the system partition is mounted. The decisions and their reasons
+# are logged to /run/kinetofun-datapart.log (kept after the switch to the
+# real system), to the kernel log and to the console. It never stops the
+# start: every path ends with exit 0.
+
+PREREQ=""
+prereqs() {
+	echo "$PREREQ"
+}
+
+case "$1" in
+prereqs)
+	prereqs
+	exit 0
+	;;
+esac
+
+# shellcheck source=/dev/null
+. /scripts/functions
+
+# The log helpers expand ${quiet?} and abort the script when it is unset.
+quiet=${quiet:-n}
+
+KFDP_LOG=/run/kinetofun-datapart.log
+
+kfdp_say() {
+	printf '%s: %s\n' "$1" "$2" >>"$KFDP_LOG" 2>/dev/null
+	printf '<6>kinetofun-datapart: %s: %s\n' "$1" "$2" >/dev/kmsg 2>/dev/null
+	case $1 in
+	warn) log_warning_msg "kinetofun-datapart: $2" ;;
+	*) log_success_msg "kinetofun-datapart: $2" ;;
+	esac
+	return 0
+}
+
+# Called by the library before it looks for the root device.
+# shellcheck disable=SC2317
+kfdp_settle() {
+	if command -v wait_for_udev >/dev/null 2>&1; then
+		wait_for_udev 10
+	fi
+	return 0
+}
+
+if [ -r /usr/lib/kinetofun/datapart.sh ]; then
+	# shellcheck source=/dev/null
+	. /usr/lib/kinetofun/datapart.sh
+	log_begin_msg "Checking the data partition"
+	kfdp_main "${ROOT:-}" || true
+	log_end_msg
+else
+	kfdp_say warn "library missing, nothing changed"
+fi
+
+exit 0

@@ -6,7 +6,10 @@ pairing page, with the webcam allowed for the site so no permission prompt ever 
 ## Hardware
 
 - Raspberry Pi 5, 8 GB, with the official 27 W power supply and the active cooler
-- NVMe drive or an A2 microSD card
+- NVMe drive or an A2 microSD card, 32 GB or larger. The data partition takes 4 GiB and the
+  system must keep at least 1 GiB free after it; on a 16 GB card that is not the case, and the
+  unit stays without protection. The NVMe case is handled by the code (the partition names are
+  derived from the disk name) but untested; the SD card case is tested on disk images so far.
 - Micro-HDMI to HDMI cable
 - 720p or 1080p wide-angle webcam with good low-light performance, mounted on the TV
 
@@ -27,8 +30,22 @@ no path, no quotes).
 blocked until it is set. Kosovo (`XK`) is not in the regulatory database, so use `AL` there.
 It can be left out when the Pi already has a country set.
 
+The first restart after `setup.sh` takes a few minutes longer than usual: the data partition is
+made (see Power-cut protection). The boot logo stays on screen. Do not unplug the unit. Once the
+TV shows the Wi-Fi setup screen or the TV page, switch protection on, restart, and check it:
+
+    sudo kinetofun-protect on
+    sudo reboot
+    kinetofun-protect status
+
+`status` exits 0 only when protection is really in effect. If `on` reports that there is no
+data area, the reason is in `/run/kinetofun-data.state` and `/run/kinetofun-datapart.log` (for
+example a card that is too small).
+
 Before shipping, delete any Wi-Fi networks used at the workshop, so the customer's unit goes to
-Wi-Fi setup after 20 seconds instead of retrying them for two minutes:
+Wi-Fi setup after 20 seconds instead of retrying them for two minutes. Do this before
+`kinetofun-protect on`: a protected unit cannot be changed by hand, and `on` lists the saved
+networks that will ship with the unit.
 
     nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' | xargs -r -d '\n' -n1 sudo nmcli connection delete
 
@@ -118,12 +135,95 @@ without a mouse cannot close. Holding the button for several seconds still cuts 
 Known: between the boot logo and the desktop the TV goes black for a moment while the desktop
 takes over the display. Its length depends on the TV (about 2 to 3 seconds on an older 1080p set).
 
+## Power-cut protection
+
+What has been tested on a unit is listed under "Verified on hardware".
+
+A power cut while the card is being written can damage its file system. Protection removes the
+writes. The card has three areas:
+
+| Area | Mounted | Holds |
+| --- | --- | --- |
+| Start-up (`/boot/firmware`) | read-only | Firmware, kernel and `cmdline.txt` |
+| System (`/`) | read-only, with an overlay in memory that takes every change | The operating system and this kit |
+| Data (the last partition, 4 GiB) | read-write | Saved Wi-Fi networks, the browser profile (pairing and sign-in) and the browser cache |
+
+Nothing is written to the start-up and system partitions, which is what keeps a power cut from
+damaging them. The data area is checked at every start, repaired when it can be, and rebuilt empty
+when it cannot. It is mounted with `data=journal`, so a file's new size and new contents reach
+the card together: with the default mode a cut could leave zeros at the end of the browser's
+storage log, and the browser then silently ignored every later save, so the TV forgot its pairing
+at each start. The intended worst case after a power cut is that the unit asks for Wi-Fi and
+pairing again; a data area that cannot be mounted does not stop the start. Everything else that
+changes while the unit runs is kept in memory and is gone at the next start: the journal
+(`Storage=volatile`, at most 32 MB), files in the home folder, and swap, which is compressed
+memory only (no swap file).
+
+The read-only system is the Debian `overlayroot` package, switched on through `raspi-config`. The
+card is only protected when the overlay really runs: if its start-up script fails, the unit
+starts as a normal writable system and says nothing. Always check with `status`.
+
+    sudo kinetofun-protect on       # checks the data area and swap, lists the saved Wi-Fi networks,
+                                    # makes /boot/firmware read-only, switches the overlay on,
+                                    # skips the start-up check of the system partition
+    sudo kinetofun-protect off      # runs that check again, switches the overlay off
+    kinetofun-protect status        # reports what is really in effect
+
+Both `on` and `off` take effect at the next restart. `off` loses what was changed since the last
+start, because that lives in memory. After `off` the boot partition stays read-only until
+`sudo mount -o remount,rw /boot/firmware`.
+
+Before the system is mounted, the start-up image checks it with `fsck`, and that check rewrites
+the superblock at every start even when the file system is clean. A protected system partition is
+never mounted writable, so it has nothing to repair: `on` adds `fsck.mode=skip` to `cmdline.txt`
+and `off` removes it. The data area keeps its own check at every start.
+
+`status` exits 0 only when all of these hold: `/` is an overlay; the system partition is mounted
+read-only; `/boot/firmware` is read-only; the data area is mounted read-write with its three
+folders (`nm`, `chromium`, `chromium-cache`) bound onto the Wi-Fi profiles folder and the browser
+profile and cache; swap is compressed memory only; the start-up check was skipped (and is never
+skipped on a writable system); and no sector has been written to the system or start-up
+partition since the start. It names the case "switched on but not active" when the
+settings say on but the overlay did not start.
+
+A protected unit cannot be changed by hand: run `kinetofun-protect off` and restart first. Removing
+`overlayroot=tmpfs` and `fsck.mode=skip` from `cmdline.txt` on any computer (the start-up partition
+shows as a normal drive) switches protection off too. Remove both: without the overlay the system
+is writable and needs its start-up check. `setup.sh` removes a leftover `fsck.mode=skip`.
+
+How the data area comes to be:
+
+1. `setup.sh` adds `kinetofun.datapart=4096` to `cmdline.txt`, only when the unit has no data area
+   and no third partition.
+2. At the next start, before the system is mounted, the kernel step shrinks the system partition
+   and creates partition 3 in the last 4096 MiB of the card. It makes no file system. If any
+   safety condition fails, it changes nothing and the unit starts as before.
+3. `kinetofun-data.service` finds that partition, creates the file system (label `kfdata`) only
+   when the partition has no signature at all, copies the saved Wi-Fi networks and the browser
+   profile into it, writes the marker `/etc/kinetofun/datapart` (the partition's PARTUUID) and
+   removes the arming word. The copies on the system partition are deleted; the browser cache is
+   not copied and refills from the network.
+4. At every later start the service checks and mounts the area from the marker, and binds the
+   three folders. `cat /run/kinetofun-data.state` shows `ok`, `absent`, `rebuilt` or `failed`;
+   `journalctl -u kinetofun-data` shows why. When step 2 refused, `/run/kinetofun-datapart.log`
+   gives its reason, and the service repeats it in the journal.
+
+A partition with any other signature is never formatted: the state is `failed` and the unit runs
+without a data area.
+
 ## What it installs
 
 | File | Purpose |
 | --- | --- |
 | `/etc/chromium/policies/managed/kinetofun.json` | Camera and autoplay allowed for the site; no sign-in, translate or notification prompts |
-| `/etc/kinetofun.env` | The page the kiosk opens, the site origin and the device key, each in single quotes |
+| `/etc/kinetofun.env` | The page the kiosk opens, the site origin, the device key and the kiosk user, each in single quotes |
+| `/usr/lib/kinetofun/datapart.sh` | Partition logic used by the early start-up step that makes the data partition |
+| `/etc/initramfs-tools/hooks/kinetofun-datapart`, `/etc/initramfs-tools/scripts/local-premount/kinetofun-datapart` | Put the partition tools and logic into the initramfs and run the step once, before the system is mounted |
+| `/usr/local/sbin/kinetofun-data`, `kinetofun-data.service` | Check, repair or rebuild and mount the data area at every start; bind its folders |
+| `/usr/local/bin/kinetofun-protect` | `on`, `off` and `status` for the read-only system (`on` and `off` need sudo) |
+| `/etc/kinetofun/datapart` | Marker: the PARTUUID of the data partition |
+| `/etc/systemd/journald.conf.d/kinetofun.conf` | Journal in memory only, 32 MB at most |
+| `/etc/rpi/swap.conf.d/kinetofun.conf` | Swap as compressed memory only, no swap file |
 | `/usr/share/kinetofun/loading.html` | Offline-safe logo and spinner shown at boot; opens the TV page once the site answers, and shows the Wi-Fi setup screen when the setup service is running it |
 | `/usr/local/lib/kinetofun-provision/` | Wi-Fi setup service: hotspot, phone setup page, status for the TV screen |
 | `kinetofun-provision.service` | Runs the Wi-Fi setup service as root at boot, restarted if it stops |
@@ -139,7 +239,8 @@ takes over the display. Its length depends on the TV (about 2 to 3 seconds on an
 | `/etc/xdg/labwc/autostart` | Logo background started first; desktop icons and taskbar lines commented out (uncomment them to get the normal desktop back) |
 | `getty@tty1.service` | Masked, so no text console login blanks the screen during boot; use SSH, or `sudo systemctl unmask getty@tty1` to restore it |
 | `/usr/share/kinetofun-background.png` | White screen with the logo, shown until Chromium opens; regenerate `background.png` when the logo changes |
-| `/boot/firmware/cmdline.txt` | Both HDMI ports forced to 1920×1080 at 60 Hz, so every TV (4K included) behaves the same; boot text hidden |
+| `/boot/firmware/cmdline.txt` | Both HDMI ports forced to 1920×1080 at 60 Hz, so every TV (4K included) behaves the same; boot text hidden; `kinetofun.datapart=4096` until the data partition exists; `overlayroot=tmpfs` and `fsck.mode=skip` while protection is on |
+| `/etc/fstab` | `ro` on the `/boot/firmware` line while protection is on (set by `kinetofun-protect on`) |
 | `/boot/firmware/config.txt` | Rainbow boot screen turned off |
 | `/usr/share/plymouth/themes/kinetofun` | Boot splash showing the KinetoFun logo; copy `public/logo.png` to `plymouth/logo.png` when the logo changes |
 
@@ -151,6 +252,8 @@ takes over the display. Its length depends on the TV (about 2 to 3 seconds on an
 3. Confirm the webcam is seen: `v4l2-ctl --list-devices`.
 4. `journalctl -t kinetofun-kiosk` is empty on a healthy unit; a line there means the address in
    `/etc/kinetofun.env` was unusable and the kiosk fell back to another one.
+5. `kinetofun-protect status` exits 0 on a unit that is ready to ship, and
+   `cat /run/kinetofun-data.state` prints `ok`.
 
 ## Changing the device key or site
 
@@ -158,12 +261,22 @@ Edit `/etc/kinetofun.env` and the policy file, then reboot. Keep every value in 
 example `KF_URL='https://kineto.fun/tvsetup?device=KF-TV-001&handdebug=1'`; without them an `&`
 cuts the address. If `KF_URL` is missing or unusable, the kiosk opens the site from `KF_ORIGIN`
 with `KF_DEVICE_KEY`, or `https://kineto.fun/tvsetup` when those are missing too. Re-running
-`setup.sh` also works.
+`setup.sh` also works. On a protected unit, switch protection off first (see Updates).
 
 ## Updates
 
-The kiosk always loads the live site, so site updates need no action on the Pi. Update the system with
-`sudo apt update && sudo apt full-upgrade`, then reboot.
+The kiosk always loads the live site, so site updates need no action on the Pi. A protected unit
+never updates its system or browser by itself. Update it like this:
+
+    sudo kinetofun-protect off
+    sudo reboot
+    sudo mount -o remount,rw /boot/firmware
+    sudo apt update && sudo apt full-upgrade
+    sudo kinetofun-protect on
+    sudo reboot
+
+`setup.sh` refuses to run while protection is active and asks for the same `off` and restart. On a
+unit that was never protected, `sudo apt update && sudo apt full-upgrade` and a reboot are enough.
 
 ## Verified on hardware
 
@@ -182,5 +295,21 @@ NetworkManager 1.52:
 - The password field on the setup page draws no "Use Strong Password" offer from iOS.
 - A unit with no saved network and no cable goes to setup by itself and is set up from a phone.
 - A unit whose saved network is out of reach goes to setup about two minutes after boot.
+- `setup.sh` on a unit without a data area: the next start made the 4 GiB data partition and
+  kept the saved Wi-Fi network and the pairing. After `kinetofun-protect on` and a restart,
+  `status` exits 0 and a file left in the home folder is gone at the next start.
+- Seven real power cuts (on the welcome page, during the start, during a game, just after a
+  disconnect, just after a pairing): the unit started every time, `status` exited 0 and the
+  system and start-up partitions were unchanged. Under the default data mode two of them lost a
+  pairing made shortly before, which is why the data area now uses `data=journal`.
+- Records appended to a file on the data area without a sync, then an instant reset: under the
+  default data mode the file came back with zeros in place of its last records in 3 of 3 resets;
+  with `data=journal`, in none of 4, and `status` exited 0 each time.
+- With `data=journal`, a pairing made from a phone survived an instant reset about three minutes
+  later: the TV came back paired.
+- One press of the case button powers the unit off with no window; the next press starts it.
 
-Not verified yet: an Android phone joining the hotspot from the QR code and opening the setup page.
+Not verified yet: an Android phone joining the hotspot from the QR code and opening the setup
+page; an install from a freshly flashed card with this kit (the hotspot name in the phone's join
+list, the Wi-Fi radio on after setup); a pairing kept through a pulled plug, rather than a reset,
+with `data=journal`.
