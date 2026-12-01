@@ -2,7 +2,7 @@
 import re
 import secrets
 
-HOTSPOT_PREFIX = "KinetoFun-"
+HOTSPOT_PREFIX = "KinetoFun Setup "
 # No 0/O, 1/I/l: the password is read off a TV and typed on a phone.
 PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 PASSWORD_LENGTH = 8

@@ -26,7 +26,7 @@ class LogicTest(unittest.TestCase):
             "Home:40:WPA2",
             "Home:80:WPA2",
             ":90:WPA2",
-            "KinetoFun-1A2B:99:WPA2",
+            "KinetoFun Setup 1A2B:99:WPA2",
             "Open Cafe:60:",
             "Office:50:WPA2 802.1X",
             "Old:20:--",
@@ -59,11 +59,23 @@ class LogicTest(unittest.TestCase):
         self.assertTrue(all(c in logic.PASSWORD_ALPHABET for c in pw))
 
     def test_hotspot_ssid_from_mac(self):
-        self.assertEqual(logic.hotspot_ssid("dc:a6:32:12:7f:3a"), "KinetoFun-7F3A")
-        self.assertEqual(logic.hotspot_ssid(""), "KinetoFun-0000")
+        self.assertEqual(logic.hotspot_ssid("dc:a6:32:12:7f:3a"), "KinetoFun Setup 7F3A")
+        self.assertEqual(logic.hotspot_ssid(""), "KinetoFun Setup 0000")
+
+    def test_hotspot_ssid_fits_the_ssid_limit(self):
+        self.assertLessEqual(len(logic.hotspot_ssid("ff:ff:ff:ff:ff:ff").encode("utf-8")), 32)
+        self.assertIsNone(logic.validate_ssid(logic.hotspot_ssid("dc:a6:32:12:7f:3a")))
+
+    def test_parse_scan_hides_other_units_hotspots_with_a_space_in_the_name(self):
+        nets = logic.parse_scan("KinetoFun Setup 1A2B:99:WPA2\nKinetoFun Setup:50:WPA2\nHome:40:WPA2")
+        self.assertEqual([n["ssid"] for n in nets], ["KinetoFun Setup", "Home"])
+
+    def test_wifi_qr_keeps_the_space_in_the_name(self):
+        self.assertEqual(logic.wifi_qr_string("KinetoFun Setup 7F3A", "ABCD2345"),
+                         "WIFI:T:WPA;S:KinetoFun Setup 7F3A;P:ABCD2345;;")
 
     def test_wifi_qr_escapes_specials(self):
-        self.assertEqual(logic.wifi_qr_string("KinetoFun-7F3A", "ABCD2345"), "WIFI:T:WPA;S:KinetoFun-7F3A;P:ABCD2345;;")
+        self.assertEqual(logic.wifi_qr_string("KinetoFun Setup 7F3A", "ABCD2345"), "WIFI:T:WPA;S:KinetoFun Setup 7F3A;P:ABCD2345;;")
         self.assertEqual(logic.escape_wifi_qr('a;b,c:d"e\\f'), 'a\\;b\\,c\\:d\\"e\\\\f')
 
     def test_validate_ssid(self):

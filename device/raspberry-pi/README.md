@@ -37,8 +37,9 @@ Wi-Fi setup after 20 seconds instead of retrying them for two minutes:
 A unit with no network at boot starts its own hotspot, and the customer connects it to their
 Wi-Fi from a phone:
 
-1. The TV shows a QR code, the hotspot name (`KinetoFun-` plus the last four characters of the
-   Wi-Fi MAC address) and a password. The password is random and changes on each boot.
+1. The TV shows a QR code, the hotspot name (`KinetoFun Setup` plus the last four characters of
+   the Wi-Fi MAC address, for example `KinetoFun Setup AD15`) and a password. The password is
+   random and changes on each boot.
 2. The phone camera reads the code and joins the hotspot. The setup page opens by itself
    (captive portal) or at `http://192.168.4.1`.
 3. The customer picks their network and types its password. The phone loses the hotspot while
