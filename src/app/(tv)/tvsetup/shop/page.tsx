@@ -13,6 +13,7 @@ import { TvButton } from "@/components/tv/TvButton";
 import { TvPageTile, TvTileGrid, TV_PAGE_SIZE } from "@/components/tv/TvPaging";
 import { TvTabs, type TvTab } from "@/components/tv/TvTabs";
 import { TvTicketBalance } from "@/components/tv/TvTickets";
+import { TvShopSkeleton } from "@/components/tv/TvSkeletons";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/features/auth/session-context";
 import { useHandInput } from "@/features/hand-input/HandInputProvider";
@@ -85,12 +86,7 @@ function TvShop() {
   // The hook reports "not loading" until its first request starts, so no shop
   // and no error yet still means loading.
   if (!signedIn || loading || !user || (!shop && !error)) {
-    return (
-      <div className="flex h-[70vh] flex-col items-center justify-center gap-8" role="status">
-        <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-muted-foreground">{s.opening}</p>
-      </div>
-    );
+    return <TvShopSkeleton onBack={() => router.push(tvHomeHref())} />;
   }
 
   if (error || !shop) {
@@ -528,8 +524,9 @@ function CelebrationOverlay({
 }
 
 export default function TvShopPage() {
+  const router = useRouter();
   return (
-    <Suspense fallback={<div className="h-[70vh]" />}>
+    <Suspense fallback={<TvShopSkeleton onBack={() => router.push(tvHomeHref())} />}>
       <TvShop />
     </Suspense>
   );

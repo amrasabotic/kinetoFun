@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { GameCard } from "./GameCard";
+import { GameCard, GameCardSkeleton } from "./GameCard";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import type { Game } from "@/types";
@@ -138,5 +139,24 @@ function ArrowButton({
     >
       <Icon className="h-5 w-5" strokeWidth={2.5} />
     </button>
+  );
+}
+
+/** Stands in for a GameRail while the game list loads: a title and a row of card outlines. */
+export function GameRailSkeleton() {
+  return (
+    <section aria-hidden className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <Skeleton className="h-7 w-48 rounded-full" />
+        <Skeleton className="h-4 w-16 rounded-full" />
+      </div>
+      <div className="-mx-2 flex gap-4 overflow-hidden px-2 pb-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="w-40 shrink-0 sm:w-48 lg:w-56">
+            <GameCardSkeleton />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

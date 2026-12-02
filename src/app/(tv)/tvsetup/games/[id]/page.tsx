@@ -5,11 +5,12 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Heart, LoaderCircle, Play, Trophy } from "lucide-react";
+import { ArrowLeft, Heart, Play, Trophy } from "lucide-react";
 import { UnlockWorldButton } from "@/components/game/UnlockWorldButton";
 import { TvButton, TvButtonLink } from "@/components/tv/TvButton";
 import { TvCover } from "@/components/tv/TvCover";
 import { TvTicketLink } from "@/components/tv/TvTickets";
+import { TvGameSkeleton } from "@/components/tv/TvSkeletons";
 import { useSession } from "@/features/auth/session-context";
 import { useGames } from "@/features/games/useGames";
 import { useFavorites } from "@/features/games/useFavorites";
@@ -45,11 +46,7 @@ export default function TvGamePage() {
 
   // If the shop is unreachable, PLAY still works: the play page enforces the lock.
   if (!signedIn || loading || (needsUnlockCheck && !shop && !shopError)) {
-    return (
-      <div className="flex h-[70vh] items-center justify-center" role="status">
-        <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-      </div>
-    );
+    return <TvGameSkeleton onBack={goBack} />;
   }
 
   if (!game || !tvGames(games).some((g) => g.id === game.id)) {

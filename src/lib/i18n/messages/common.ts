@@ -22,6 +22,14 @@ const en = {
     yes: "Yes",
     no: "No",
   },
+  pagination: {
+    label: "Pages",
+    previous: "Previous",
+    next: "Next",
+    page: (n: number) => `Page ${n}`,
+    pageOf: (n: number, total: number) => `${n} of ${total}`,
+    showing: (from: number, to: number, total: number) => `Showing ${from} to ${to} of ${total}`,
+  },
   nav: {
     home: "Home",
     games: "Games",
@@ -130,6 +138,14 @@ const sq: typeof en = {
     edit: "Ndrysho",
     yes: "Po",
     no: "Jo",
+  },
+  pagination: {
+    label: "Faqet",
+    previous: "E mëparshmja",
+    next: "Tjetra",
+    page: (n: number) => `Faqja ${n}`,
+    pageOf: (n: number, total: number) => `${n} nga ${total}`,
+    showing: (from: number, to: number, total: number) => `${from} deri ${to} nga ${total}`,
   },
   nav: {
     home: "Kreu",

@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/features/i18n/I18nProvider';
 import type { LeaderboardEntry } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   Table,
   TableBody,
@@ -111,6 +112,59 @@ export function LeaderboardTable({
               );
             })}
           </AnimatePresence>
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+/**
+ * Name widths vary so the placeholder rows read as a list of players, not a grid:
+ * a share of the free space, capped so a bar is no wider than a real name.
+ */
+const SKELETON_NAME_WIDTHS = [
+  'w-3/4 max-w-36', 'w-3/5 max-w-28', 'w-full max-w-44', 'w-1/2 max-w-24',
+  'w-2/3 max-w-32', 'w-5/6 max-w-40', 'w-3/5 max-w-28', 'w-3/4 max-w-36',
+];
+
+/** Stands in for a LeaderboardTable while scores load, with the same header and row height. */
+export function LeaderboardTableSkeleton() {
+  const { t } = useI18n();
+  const lb = t.leaderboard.table;
+  return (
+    <div
+      role="status"
+      aria-label={t.common.actions.loading}
+      className="rounded-2xl border border-border/40 overflow-hidden backdrop-blur-sm bg-card/10"
+    >
+      <Table>
+        <TableHeader>
+          <TableRow className="border-border/40 hover:bg-transparent">
+            <TableHead className="w-16 text-center">{lb.rank}</TableHead>
+            <TableHead>{lb.player}</TableHead>
+            <TableHead className="text-right">{lb.score}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody aria-hidden>
+          {SKELETON_NAME_WIDTHS.map((width, i) => (
+            <TableRow key={i} className="hover:bg-transparent">
+              <TableCell className="w-16">
+                <Skeleton className="mx-auto h-6 w-6 rounded-full" />
+              </TableCell>
+              {/* Takes the free width, so the name bars have a width to take their share of. */}
+              <TableCell className="w-full">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1">
+                    <Skeleton className={cn('h-4 rounded-full', width)} />
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell>
+                <Skeleton className="ml-auto h-5 w-16 rounded-full" />
+              </TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </div>

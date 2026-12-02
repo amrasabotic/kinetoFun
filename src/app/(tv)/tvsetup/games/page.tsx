@@ -4,7 +4,6 @@
 
 import { Suspense, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LoaderCircle } from "lucide-react";
 import type { Game, GameCategory } from "@/types";
 import { useSession } from "@/features/auth/session-context";
 import { useGames } from "@/features/games/useGames";
@@ -17,6 +16,7 @@ import { TvGameCard } from "@/components/tv/TvGameCard";
 import { TvPageTile, TvTileGrid, TV_PAGE_SIZE } from "@/components/tv/TvPaging";
 import { TvTabs } from "@/components/tv/TvTabs";
 import { TvTicketLink } from "@/components/tv/TvTickets";
+import { TvGamesHomeSkeleton } from "@/components/tv/TvSkeletons";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
 
@@ -57,12 +57,7 @@ function TvGamesHome() {
   ].filter((tab) => tab.games.length > 0);
 
   if (!signedIn || gamesLoading || recentLoading || !favoritesLoaded) {
-    return (
-      <div className="flex h-[70vh] flex-col items-center justify-center gap-8" role="status">
-        <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-muted-foreground">{h.loading}</p>
-      </div>
-    );
+    return <TvGamesHomeSkeleton />;
   }
 
   if (tabs.length === 0) {
@@ -119,7 +114,7 @@ function TvGamesHome() {
 
 export default function TvGamesPage() {
   return (
-    <Suspense fallback={<div className="h-[70vh]" />}>
+    <Suspense fallback={<TvGamesHomeSkeleton />}>
       <TvGamesHome />
     </Suspense>
   );

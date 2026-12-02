@@ -111,10 +111,26 @@ html:has(.tv-shell) body {
   100% { transform: translate3d(var(--sway, 3vw), -110vh, 0); opacity: 0; }
 }
 
+/* Loading placeholders breathe instead of sweeping: a moving gradient repaints
+   every frame, an opacity change is composited, which matters on a Pi that is
+   also running hand tracking. The fill is solid so the moving backdrop does
+   not show through the shapes. */
+.tv-shell .kf-skeleton {
+  background-color: color-mix(in srgb, var(--foreground) 7%, var(--card));
+  background-image: none;
+  animation: tv-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes tv-breathe {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.7; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tv-cloud,
   .tv-ribbon,
-  .tv-mote {
+  .tv-mote,
+  .tv-shell .kf-skeleton {
     animation: none;
   }
 }

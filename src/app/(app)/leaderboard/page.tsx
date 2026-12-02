@@ -1,19 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import { Globe } from "lucide-react";
 import { useGames } from "@/features/games/useGames";
 import { useLeaderboard } from "@/features/scores/useLeaderboard";
 import { useSession } from "@/features/auth/session-context";
-import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
+import {
+  LeaderboardTable,
+  LeaderboardTableSkeleton,
+} from "@/components/leaderboard/LeaderboardTable";
+import { CoverImage } from "@/components/game/CoverImage";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { searchGames } from "@/services/games.service";
 import { useI18n } from "@/features/i18n/I18nProvider";
 
 const GLOBAL = "global";
 
+/** Title widths vary so the placeholder list reads as game names. */
+const SIDEBAR_SKELETON_WIDTHS = ["w-28", "w-32", "w-24", "w-36", "w-28", "w-20", "w-32", "w-24", "w-28", "w-36"];
+const CHIP_SKELETON_WIDTHS = ["w-24", "w-32", "w-28", "w-36"];
+
 export default function LeaderboardPage() {
   const { user } = useSession();
-  const { games: allGames } = useGames();
+  const { games: allGames, loading: gamesLoading } = useGames();
   const [selected, setSelected] = useState<string>(GLOBAL);
   const [query, setQuery] = useState("");
   const lb = useI18n().t.leaderboard;
@@ -47,31 +57,35 @@ export default function LeaderboardPage() {
             active={selected === GLOBAL}
             onClick={() => setSelected(GLOBAL)}
           >
-            🌐 {lb.global}
+            <Globe className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+            {lb.global}
           </MobileChip>
-          {visibleGames.map((game) => (
-            <MobileChip
-              key={game.id}
-              active={selected === game.id}
-              onClick={() => setSelected(game.id)}
-            >
-              {game.title}
-            </MobileChip>
-          ))}
+          {gamesLoading
+            ? CHIP_SKELETON_WIDTHS.map((w, i) => (
+                <Skeleton key={i} className={cn("h-9 shrink-0 rounded-full", w)} />
+              ))
+            : visibleGames.map((game) => (
+                <MobileChip
+                  key={game.id}
+                  active={selected === game.id}
+                  onClick={() => setSelected(game.id)}
+                >
+                  {game.title}
+                </MobileChip>
+              ))}
         </div>
       </div>
 
-      {/* Desktop: two-panel layout */}
-      <div className="hidden md:flex gap-0 h-[560px] rounded-2xl border border-border/30 overflow-hidden">
-        {/* Sidebar */}
-        <aside className="w-56 flex-shrink-0 border-r border-border/30 bg-card/10 flex flex-col">
+      {/* The board grows with the page; on desktop only the game list is sticky and scrolls on its own. */}
+      <div className="md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:items-start md:gap-6">
+        <aside className="sticky top-28 hidden max-h-[calc(100dvh-9rem)] flex-col overflow-hidden md:flex rounded-2xl border border-border/30 bg-card/40 shadow-[0_12px_32px_-20px_rgba(26,46,116,0.45)]">
           <div className="px-3 py-3 border-b border-border/20 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/60">
               {lb.games}
             </p>
             <SearchInput query={query} onChange={setQuery} />
           </div>
-          <nav className="flex-1 overflow-y-auto py-2">
+          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2">
             {!query && (
               <SidebarItem
                 active={selected === GLOBAL}
@@ -82,17 +96,24 @@ export default function LeaderboardPage() {
                 isGlobal
               />
             )}
-            {visibleGames.map((game) => (
-              <SidebarItem
-                key={game.id}
-                active={selected === game.id}
-                onClick={() => setSelected(game.id)}
-                thumbnail={game.thumbnail ?? game.coverImage ?? null}
-                cover={game.cover}
-                title={game.title}
-              />
-            ))}
-            {visibleGames.length === 0 && (
+            {gamesLoading
+              ? SIDEBAR_SKELETON_WIDTHS.map((w, i) => (
+                  <div key={i} aria-hidden className="flex items-center gap-3 px-2.5 py-2">
+                    <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
+                    <Skeleton className={cn("h-3.5 rounded-full", w)} />
+                  </div>
+                ))
+              : visibleGames.map((game) => (
+                  <SidebarItem
+                    key={game.id}
+                    active={selected === game.id}
+                    onClick={() => setSelected(game.id)}
+                    thumbnail={game.thumbnail ?? game.coverImage ?? null}
+                    cover={game.cover}
+                    title={game.title}
+                  />
+                ))}
+            {!gamesLoading && visibleGames.length === 0 && (
               <p className="px-4 py-6 text-center text-xs text-muted-foreground/50">
                 {lb.noGames}
               </p>
@@ -100,8 +121,7 @@ export default function LeaderboardPage() {
           </nav>
         </aside>
 
-        {/* Main content */}
-        <main className="flex-1 flex flex-col min-w-0 p-6 gap-4 overflow-y-auto">
+        <section className="flex min-w-0 flex-col gap-4">
           <h2 className="text-xl font-bold text-foreground">{selectedTitle}</h2>
           <LeaderboardContent
             loading={loading}
@@ -109,18 +129,7 @@ export default function LeaderboardPage() {
             entries={entries}
             userId={user?.id}
           />
-        </main>
-      </div>
-
-      {/* Mobile: leaderboard below the strip */}
-      <div className="md:hidden space-y-4">
-        <h2 className="text-xl font-bold text-foreground">{selectedTitle}</h2>
-        <LeaderboardContent
-          loading={loading}
-          error={error}
-          entries={entries}
-          userId={user?.id}
-        />
+        </section>
       </div>
     </div>
   );
@@ -140,23 +149,17 @@ function LeaderboardContent({
   userId?: string;
 }) {
   const { t, serverText } = useI18n();
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-      </div>
-    );
-  }
+  if (loading) return <LeaderboardTableSkeleton />;
   if (error) {
     return (
-      <p className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-6 text-center text-sm text-foreground/45">
+      <p className="rounded-2xl border border-border/40 bg-card/40 p-6 text-center text-sm text-muted-foreground">
         {serverText(error)}
       </p>
     );
   }
   if (entries.length === 0) {
     return (
-      <p className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-6 text-center text-sm text-foreground/45">
+      <p className="rounded-2xl border border-border/40 bg-card/40 p-6 text-center text-sm text-muted-foreground">
         {t.leaderboard.empty}
       </p>
     );
@@ -184,36 +187,31 @@ function SidebarItem({
       data-focusable
       onClick={onClick}
       className={cn(
-        "w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors",
-        "border-l-2",
+        "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
-          ? "border-primary bg-primary/10 text-foreground"
-          : "border-transparent text-muted-foreground hover:bg-muted/20 hover:text-foreground",
+          ? "bg-primary/15 font-semibold text-foreground"
+          : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
       )}
     >
       {/* Thumbnail / fallback */}
-      <span className="flex-shrink-0 w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center text-base">
+      <span className="relative flex-shrink-0 w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center text-base">
         {isGlobal ? (
-          <span
-            className={cn(
-              "w-full h-full flex items-center justify-center rounded-lg text-sm",
-              "bg-gradient-to-br from-violet-500/30 to-purple-600/30",
-            )}
-          >
-            🌐
+          <span className="flex h-full w-full items-center justify-center rounded-lg bg-gradient-to-br from-primary to-[#1A2E74] text-white">
+            <Globe className="h-4 w-4" strokeWidth={2.5} />
           </span>
         ) : thumbnail ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <CoverImage
             src={thumbnail}
             alt=""
-            className="w-full h-full object-cover"
+            gradient={cover ?? "from-primary to-[#1A2E74]"}
+            sizes="32px"
           />
         ) : (
           <span
             className={cn(
               "w-full h-full flex items-center justify-center rounded-lg text-xs font-bold text-white/80",
-              cover ?? "bg-gradient-to-br from-violet-500 to-purple-600",
+              cover ?? "bg-gradient-to-br from-primary to-[#1A2E74]",
             )}
           >
             {title.charAt(0)}
@@ -221,7 +219,7 @@ function SidebarItem({
         )}
       </span>
 
-      <span className="truncate text-sm font-medium">{title}</span>
+      <span className="truncate text-sm">{title}</span>
     </button>
   );
 }
@@ -279,7 +277,7 @@ function MobileChip({
       data-focusable
       onClick={onClick}
       className={cn(
-        "flex-shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none",
+        "flex flex-shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none",
         active
           ? "bg-primary text-primary-foreground"
           : "bg-card/20 text-muted-foreground border border-border/40 hover:bg-muted/30 hover:text-foreground",

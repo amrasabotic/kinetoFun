@@ -1,11 +1,12 @@
 'use client';
 
 import Link from "next/link";
-import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/features/auth/session-context";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { FavoriteButton } from "./FavoriteButton";
+import { CoverImage } from "./CoverImage";
+import { Skeleton } from "@/components/ui/Skeleton";
 import type { Game } from "@/types";
 import { Play, Users, Star } from "lucide-react";
 
@@ -34,17 +35,12 @@ export function GameCard({
     >
       {/* ── Cover ───────────────────────────────────────────────── */}
       <div className="relative aspect-[3/4] overflow-hidden bg-gradient-to-br">
-        {(game.coverImage || game.thumbnail) ? (
-          <Image
-            src={game.coverImage || game.thumbnail!}
-            alt={game.title}
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          />
-        ) : (
-          <div className={cn("absolute inset-0 bg-gradient-to-br", game.cover)} />
-        )}
+        <CoverImage
+          src={game.coverImage || game.thumbnail}
+          alt={game.title}
+          gradient={game.cover}
+          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+        />
 
         {/* Depth scrim — lightens on hover to feel interactive */}
         <div className="absolute inset-0 bg-black/20 transition-colors duration-300 group-hover:bg-black/10" />
@@ -110,5 +106,28 @@ export function GameCard({
         </span>
       </div>
     </Link>
+  );
+}
+
+/** Stands in for a GameCard while the game list loads, with the same outline. */
+export function GameCardSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={cn("flex w-full flex-col overflow-hidden rounded-2xl border border-border/40 bg-card/40", className)}
+    >
+      <div className="relative aspect-[3/4]">
+        <Skeleton className="absolute inset-0" />
+        <Skeleton className="absolute left-2.5 top-2.5 h-4 w-16 rounded-full !bg-white/50" />
+        <div className="absolute inset-x-3 bottom-3 space-y-1.5">
+          <Skeleton className="h-3 w-4/5 rounded-full !bg-white/50" />
+          <Skeleton className="h-3 w-1/2 rounded-full !bg-white/50" />
+        </div>
+      </div>
+      <div className="flex items-center justify-between border-t border-border/40 bg-card/80 px-3 py-2">
+        <Skeleton className="h-3 w-14 rounded-full" />
+        <Skeleton className="h-4 w-12 rounded-full" />
+      </div>
+    </div>
   );
 }

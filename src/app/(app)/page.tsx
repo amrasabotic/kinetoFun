@@ -15,7 +15,9 @@ import { useLeaderboard } from "@/features/scores/useLeaderboard";
 import { selectFeatured, selectByCategory } from "@/services/games.service";
 import { useSession } from "@/features/auth/session-context";
 import { HomeFilm } from "@/features/home-film";
-import { GameRail } from "@/components/game/GameRail";
+import { GameRail, GameRailSkeleton } from "@/components/game/GameRail";
+import { CoverImage } from "@/components/game/CoverImage";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { WaveDivider } from "@/components/layout/WaveDivider";
 import { ButtonLink } from "@/components/ui/Button";
 import { StarRating } from "@/components/ui/StarRating";
@@ -371,11 +373,13 @@ function WorldCard({ game }: { game: Game }) {
       className="group relative flex flex-col overflow-hidden rounded-3xl border-2 border-white bg-white shadow-[0_12px_32px_rgba(47,128,255,0.16)] transition-transform duration-300 hover:-translate-y-1.5 focus:outline-none"
     >
       <div className="relative aspect-[4/3] overflow-hidden">
-        {game.coverImage ? (
-          <Image src={game.coverImage} alt={game.title} fill className="object-cover transition-transform duration-300 group-hover:scale-105" sizes="(max-width:768px) 50vw, 220px" />
-        ) : (
-          <div className={cn("absolute inset-0 bg-gradient-to-br", game.cover)} />
-        )}
+        <CoverImage
+          src={game.coverImage}
+          alt={game.title}
+          gradient={game.cover}
+          sizes="(max-width:768px) 50vw, 220px"
+          className="transition-[opacity,transform] duration-300 group-hover:scale-105"
+        />
         <span
           className="absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white"
           style={{ background: `${game.accent ?? C.blue}dd` }}
@@ -409,7 +413,7 @@ function WorldsIllustration() {
       ) : (
         <div className="grid grid-cols-2 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="aspect-[4/3] animate-pulse rounded-3xl border-2 border-white bg-[#E4EEFC]" />
+            <Skeleton key={i} className="aspect-[4/3] rounded-3xl border-2 border-white" />
           ))}
         </div>
       )}
@@ -466,7 +470,7 @@ function StarLearners() {
       {loading ? (
         <div className="space-y-2">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-12 animate-pulse rounded-2xl bg-[#EAF2FD]" />
+            <Skeleton key={i} className="h-14 rounded-2xl" />
           ))}
         </div>
       ) : top.length > 0 ? (
@@ -1007,8 +1011,10 @@ export default function HomePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+      <div role="status" aria-label={t.common.actions.loading} className="space-y-12">
+        <SpotlightSkeleton />
+        <GameRailSkeleton />
+        <GameRailSkeleton />
       </div>
     );
   }
@@ -1018,18 +1024,13 @@ export default function HomePage() {
       {/* Hero spotlight */}
       {spotlight ? (
         <section className="relative overflow-hidden rounded-3xl p-8 sm:p-12">
-          {spotlightImage ? (
-            <Image
-              src={spotlightImage}
-              alt=""
-              fill
-              priority
-              className="object-cover"
-              sizes="(max-width: 1280px) 100vw, 1280px"
-            />
-          ) : (
-            <div className={`absolute inset-0 bg-gradient-to-br ${spotlight.cover}`} />
-          )}
+          <CoverImage
+            src={spotlightImage}
+            alt=""
+            gradient={spotlight.cover}
+            preload
+            sizes="(max-width: 1280px) 100vw, 1280px"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/15" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
           <div className="relative z-20 max-w-2xl">
@@ -1096,5 +1097,28 @@ export default function HomePage() {
 
       <GameRail title={d.allGames} games={games} subtitle={t.common.actions.viewAll} viewAllHref="/library" />
     </div>
+  );
+}
+
+/** Stands in for the spotlight hero while the game list loads, with the same padding and text rhythm. */
+function SpotlightSkeleton() {
+  return (
+    <section aria-hidden className="relative overflow-hidden rounded-3xl p-8 sm:p-12">
+      <Skeleton className="absolute inset-0" />
+      <div className="relative max-w-2xl">
+        <Skeleton className="mb-4 h-6 w-24 rounded-full !bg-white/60" />
+        <Skeleton className="h-4 w-40 rounded-full !bg-white/60" />
+        <Skeleton className="mt-3 h-10 w-4/5 rounded-2xl !bg-white/60 sm:h-14" />
+        <div className="mt-4 space-y-2">
+          <Skeleton className="h-5 w-full max-w-lg rounded-full !bg-white/60" />
+          <Skeleton className="h-5 w-2/3 max-w-sm rounded-full !bg-white/60" />
+        </div>
+        <Skeleton className="mt-6 h-4 w-56 rounded-full !bg-white/60" />
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Skeleton className="h-14 w-36 rounded-xl !bg-white/60" />
+          <Skeleton className="h-14 w-36 rounded-xl !bg-white/60" />
+        </div>
+      </div>
+    </section>
   );
 }

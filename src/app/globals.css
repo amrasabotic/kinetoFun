@@ -302,6 +302,27 @@ body {
   to   { opacity: 1; transform: translateY(0); }
 }
 
+/* ─── Skeletons ─────────────────────────────────────────────────────────────── */
+
+/* Placeholder shape while content loads: a navy-tinted block with a soft light
+   sweep, so it reads as "coming" rather than as an empty hole. */
+.kf-skeleton {
+  background-color: rgba(26, 46, 116, 0.09);
+  background-image: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.6) 50%, transparent 75%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: kf-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes kf-shimmer {
+  from { background-position: 160% 0; }
+  to   { background-position: -60% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kf-skeleton { animation: none; }
+}
+
 /* ─── Playful Animations ────────────────────────────────────────────────────── */
 
 @keyframes kf-float {

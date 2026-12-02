@@ -47,8 +47,8 @@ describe("dictionaries", () => {
 
   it("format with the same arguments in both languages", () => {
     expect(getMessages("sq").games.library.count(1, false)).toBe("1 lojë e disponueshme");
-    expect(getMessages("sq").games.library.count(4, true)).toBe("4 lojëra të disponueshme — Të veçuara");
-    expect(getMessages("en").games.library.count(4, true)).toBe("4 games available — Featured");
+    expect(getMessages("sq").games.library.count(4, true)).toBe("4 lojëra të disponueshme, vetëm të veçuarat");
+    expect(getMessages("en").games.library.count(4, true)).toBe("4 games available, featured only");
   });
 });
 

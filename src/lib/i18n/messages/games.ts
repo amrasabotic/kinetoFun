@@ -21,11 +21,12 @@ const en = {
     title: "Game Library",
     loading: "Loading games…",
     count: (n: number, featured: boolean) =>
-      `${n} ${n === 1 ? "game" : "games"} available${featured ? " — Featured" : ""}`,
+      `${n} ${n === 1 ? "game" : "games"} available${featured ? ", featured only" : ""}`,
     search: "Search",
     searchPlaceholder: "Search games…",
     all: "All",
     noMatch: (q: string) => `No games match “${q}”.`,
+    noneHere: "No games here yet. Try another category.",
   },
   detail: {
     notFound: "Game not found",
@@ -87,11 +88,12 @@ const sq: typeof en = {
     title: "Biblioteka e lojërave",
     loading: "Po ngarkohen lojërat…",
     count: (n: number, featured: boolean) =>
-      `${n} ${n === 1 ? "lojë e disponueshme" : "lojëra të disponueshme"}${featured ? " — Të veçuara" : ""}`,
+      `${n} ${n === 1 ? "lojë e disponueshme" : "lojëra të disponueshme"}${featured ? ", vetëm të veçuarat" : ""}`,
     search: "Kërko",
     searchPlaceholder: "Kërko lojëra…",
     all: "Të gjitha",
     noMatch: (q: string) => `Asnjë lojë nuk përputhet me “${q}”.`,
+    noneHere: "Ende nuk ka lojëra këtu. Provo një kategori tjetër.",
   },
   detail: {
     notFound: "Loja nuk u gjet",
