@@ -204,6 +204,9 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
         }
         goneInARow = 0;
 
+        // A session restored from storage after a reload is only shown once its
+        // first poll confirms it is still usable.
+        setSession(current);
         setStatus(next);
         if (body.user?.name) setUserName(body.user.name);
 
