@@ -307,16 +307,21 @@ body {
 /* Placeholder shape while content loads: a navy-tinted block with a soft light
    sweep, so it reads as "coming" rather than as an empty hole. */
 .kf-skeleton {
-  background-color: rgba(26, 46, 116, 0.09);
-  background-image: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.6) 50%, transparent 75%);
-  background-size: 220% 100%;
+  background-color: rgba(26, 46, 116, 0.12);
+  /* The light band is about half a shape wide, so a shape never fades out
+     entirely while the band crosses it. */
+  background-image: linear-gradient(100deg, transparent 42%, rgba(255, 255, 255, 0.4) 50%, transparent 58%);
+  background-size: 300% 100%;
   background-repeat: no-repeat;
-  animation: kf-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  background-position: 90% 0;
+  animation: kf-shimmer 1.8s ease-in-out infinite;
 }
 
+/* With a 300% image, 90% puts the band just left of the shape and 10% just
+   right of it; the last third of the cycle is a rest between sweeps. */
 @keyframes kf-shimmer {
-  from { background-position: 160% 0; }
-  to   { background-position: -60% 0; }
+  0%       { background-position: 90% 0; }
+  65%, 100% { background-position: 10% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
