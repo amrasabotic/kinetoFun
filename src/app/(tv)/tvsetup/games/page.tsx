@@ -60,14 +60,14 @@ function TvGamesHome() {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-8" role="status">
         <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-white/75">{h.loading}</p>
+        <p className="text-3xl text-muted-foreground">{h.loading}</p>
       </div>
     );
   }
 
   if (tabs.length === 0) {
     return (
-      <p className="py-40 text-center text-4xl font-bold text-white/75">
+      <p className="py-40 text-center text-4xl font-bold text-muted-foreground">
         {h.empty}
       </p>
     );
@@ -91,7 +91,7 @@ function TvGamesHome() {
       <header className="flex items-center justify-between">
         <h1 className="font-display text-6xl leading-none">{h.hi(firstName)}</h1>
         <div className="flex items-center gap-6">
-          <LanguagePicker variant="tv" tone="dark" className="gap-3! [&_button]:min-w-0 [&_button]:h-16 [&_button]:px-6 [&_button]:py-0 [&_button]:text-2xl" />
+          <LanguagePicker variant="tv" tone="light" className="gap-3! [&_button]:min-w-0 [&_button]:h-16 [&_button]:px-6 [&_button]:py-0 [&_button]:text-2xl" />
           <TvTicketLink tickets={user?.tickets ?? 0} />
         </div>
       </header>
@@ -110,7 +110,7 @@ function TvGamesHome() {
         <TvPageTile direction="next" disabled={page >= pageCount} onClick={() => show(tab.id, page + 1)} />
       </div>
 
-      <p className="text-center text-2xl text-white/70">
+      <p className="text-center text-2xl text-muted-foreground">
         {h.page(tab.label, page, pageCount)}
       </p>
     </div>

@@ -9,9 +9,9 @@ export function MysteryGift({ shaking, className }: { shaking: boolean; classNam
     <svg
       viewBox="0 0 200 200"
       aria-hidden
-      className={cn("shrink-0 drop-shadow-[0_24px_28px_rgba(0,0,0,0.55)]", shaking && "kf-box-shake", className)}
+      className={cn("shrink-0 drop-shadow-[0_24px_24px_rgba(26,46,116,0.3)]", shaking && "kf-box-shake", className)}
     >
-      <path d="M160 26l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#FFE878" />
+      <path d="M160 26l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#F9B233" />
       <path d="M38 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#1AACE0" />
       <rect x="32" y="90" width="136" height="94" rx="14" fill="#F9B233" />
       <path d="M100 90h54a14 14 0 0 1 14 14v66a14 14 0 0 1-14 14h-54z" fill="#E3961C" />

@@ -3,12 +3,12 @@
 // /tvsetup/shop — the ticket shop on the TV: tabs and pages instead of scrolling, hold to pick, hold longer to buy.
 
 import { Suspense, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Gift, LoaderCircle, Lock, PartyPopper, Ticket } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { MysteryGift } from "@/components/tv/MysteryGift";
+import { TvCover } from "@/components/tv/TvCover";
 import { TvButton } from "@/components/tv/TvButton";
 import { TvPageTile, TvTileGrid, TV_PAGE_SIZE } from "@/components/tv/TvPaging";
 import { TvTabs, type TvTab } from "@/components/tv/TvTabs";
@@ -41,16 +41,16 @@ const TABS: TabId[] = ["box", "worlds", "avatar", "frame", "banner"];
 const TAB_ICONS: Partial<Record<TabId, TvTab["icon"]>> = { box: Gift, worlds: Lock };
 
 const RARITY_STYLE: Record<Rarity, string> = {
-  common: "bg-white/15 text-white",
-  rare: "bg-primary/25 text-primary",
-  epic: "bg-epic/25 text-epic",
+  common: "bg-foreground/10 text-foreground",
+  rare: "bg-primary/15 text-primary",
+  epic: "bg-epic/15 text-epic",
 };
 
 /** The glow behind a reward, in the colour of its rarity. */
 const RARITY_GLOW: Record<Rarity, string> = {
-  common: "rgba(255,255,255,0.14)",
-  rare: "rgba(26,172,224,0.32)",
-  epic: "rgba(156,143,255,0.38)",
+  common: "rgba(255,232,120,0.55)",
+  rare: "rgba(26,172,224,0.35)",
+  epic: "rgba(247,38,124,0.28)",
 };
 
 interface Celebration {
@@ -88,7 +88,7 @@ function TvShop() {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-8" role="status">
         <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-white/75">{s.opening}</p>
+        <p className="text-3xl text-muted-foreground">{s.opening}</p>
       </div>
     );
   }
@@ -96,7 +96,7 @@ function TvShop() {
   if (error || !shop) {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-10">
-        <p className="text-4xl font-bold text-white/80">{serverText(error ?? "The shop is unavailable right now.")}</p>
+        <p className="text-4xl font-bold text-muted-foreground">{serverText(error ?? "The shop is unavailable right now.")}</p>
         <TvButton size="lg" onClick={() => router.push(tvHomeHref())}>
           {t.games.backToGames}
         </TvButton>
@@ -243,11 +243,11 @@ function MysteryBox({
     .join(" · ");
 
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center gap-20 rounded-3xl border-2 border-white/[0.06] bg-card bg-[radial-gradient(45%_75%_at_28%_55%,rgba(26,172,224,0.16),transparent_72%)] px-16">
+    <div className="flex min-h-0 flex-1 items-center justify-center gap-20 rounded-3xl bg-card bg-[radial-gradient(45%_75%_at_28%_55%,rgba(26,172,224,0.14),transparent_72%)] px-16 shadow-[0_28px_56px_-28px_rgba(26,46,116,0.45)]">
       <MysteryGift shaking={shaking} className="h-[18rem] w-[18rem]" />
       <div className="flex max-w-2xl flex-col gap-6">
         <h2 className="font-display text-6xl leading-none">{t.shop.mysteryBox}</h2>
-        <p className="text-3xl text-white/80">{t.shop.mysteryBoxHint}</p>
+        <p className="text-3xl text-muted-foreground">{t.shop.mysteryBoxHint}</p>
         {remaining === 0 ? (
           <p className="flex items-center gap-4 text-4xl font-bold text-success">
             <PartyPopper className="h-10 w-10 shrink-0" aria-hidden />
@@ -255,7 +255,7 @@ function MysteryBox({
           </p>
         ) : (
           <>
-            <p className="text-2xl text-white/70">{t.shop.chances(chances)}</p>
+            <p className="text-2xl text-muted-foreground">{t.shop.chances(chances)}</p>
             <BuyButton price={price} balance={balance} busy={busy} label={t.tv.shop.openBox} onBuy={onOpen} />
           </>
         )}
@@ -314,7 +314,7 @@ function ItemShelf({
 
   return (
     <div className="flex min-h-0 flex-1 gap-8">
-      <aside className="flex w-[30%] shrink-0 flex-col items-center gap-5 rounded-3xl bg-card p-8 text-center">
+      <aside className="flex w-[30%] shrink-0 flex-col items-center gap-5 rounded-3xl bg-card p-8 text-center shadow-[0_28px_56px_-28px_rgba(26,46,116,0.45)]">
         <LookPreview user={user} kind={kind} item={selected} size="big" />
         <p className="font-display text-5xl leading-none">{name(selected)}</p>
         {selected && (
@@ -351,7 +351,7 @@ function ItemShelf({
                 onClick={() => onPick(id)}
                 className={cn(
                   "flex h-full w-full flex-col items-center justify-center gap-3 rounded-3xl p-4 transition",
-                  id === selectedId ? "bg-secondary ring-4 ring-primary" : "bg-card",
+                  id === selectedId ? "bg-secondary ring-4 ring-primary" : "bg-card shadow-[0_14px_30px_-18px_rgba(26,46,116,0.45)]",
                 )}
               >
                 <LookPreview user={user} kind={kind} item={item} size="tile" />
@@ -370,9 +370,9 @@ function ItemShelf({
 function TileStatus({ item, owned, equipped }: { item: ShopItem | null; owned: Set<string>; equipped: string | null }) {
   const s = useI18n().t.tv.shop;
   if ((item?.id ?? null) === equipped) return <span className="text-2xl font-bold text-success">{s.inUse}</span>;
-  if (!item || owned.has(item.id)) return <span className="text-2xl text-white/70">{s.owned}</span>;
+  if (!item || owned.has(item.id)) return <span className="text-2xl text-muted-foreground">{s.owned}</span>;
   return (
-    <span className="flex items-center gap-2 text-2xl font-bold text-ticket">
+    <span className="flex items-center gap-2 text-2xl font-bold text-ticket-text">
       <Ticket className="h-6 w-6" /> {item.price}
     </span>
   );
@@ -415,7 +415,7 @@ function LookPreview({
 function Worlds({ worlds, page, onPage }: { worlds: SecretWorld[]; page: number; onPage: (page: number) => void }) {
   const { t } = useI18n();
   if (worlds.length === 0) {
-    return <p className="py-32 text-center text-4xl font-bold text-white/75">{t.tv.shop.noWorlds}</p>;
+    return <p className="py-32 text-center text-4xl font-bold text-muted-foreground">{t.tv.shop.noWorlds}</p>;
   }
   const pageCount = Math.ceil(worlds.length / TV_PAGE_SIZE);
   const current = Math.min(Math.max(page, 1), pageCount);
@@ -431,13 +431,9 @@ function Worlds({ worlds, page, onPage }: { worlds: SecretWorld[]; page: number;
             <Link
               href={`/tvsetup/games/${w.gameId}`}
               data-focusable
-              className="relative flex h-full overflow-hidden rounded-3xl bg-card shadow-[0_16px_32px_-18px_rgba(0,0,0,0.9)]"
+              className="relative flex h-full overflow-hidden rounded-3xl bg-card shadow-[0_18px_36px_-18px_rgba(26,46,116,0.55)]"
             >
-              {w.coverImage ? (
-                <Image src={w.coverImage} alt="" fill sizes="25vw" className="object-cover" loading="eager" />
-              ) : (
-                <div className={`absolute inset-0 bg-gradient-to-br ${w.cover}`} />
-              )}
+              <TvCover src={w.coverImage} gradient={w.cover} sizes="25vw" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
               <div className="relative mt-auto flex w-full items-end justify-between gap-3 p-6">
                 <p className="font-display text-4xl leading-[1.1] text-white drop-shadow">{w.title}</p>
@@ -476,7 +472,7 @@ function BuyButton({
   const s = useI18n().t.tv.shop;
   if (balance < price) {
     return (
-      <p className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-white/[0.08] text-2xl font-bold text-white/75">
+      <p className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-secondary text-2xl font-bold text-muted-foreground">
         {s.needMore(price - balance)} <Ticket className="h-7 w-7" />
       </p>
     );
@@ -488,7 +484,7 @@ function BuyButton({
       data-dwell-ms={BUY_HOLD_MS}
       disabled={busy}
       onClick={onBuy}
-      className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-ticket px-10 text-3xl font-extrabold text-ticket-foreground shadow-[0_12px_28px_-12px_rgba(249,178,51,0.6)] disabled:opacity-50"
+      className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-ticket px-10 text-3xl font-extrabold text-ticket-foreground shadow-[0_14px_30px_-12px_rgba(214,140,10,0.6)] disabled:opacity-50"
     >
       {busy ? <LoaderCircle className="h-8 w-8 animate-spin" /> : <Ticket className="h-8 w-8" />}
       {label} · <span className="font-display tabular-nums">{price}</span>
@@ -510,10 +506,10 @@ function CelebrationOverlay({
   const glow = item ? RARITY_GLOW[item.rarity] : RARITY_GLOW.common;
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-[#f1f8ff]"
       style={{ backgroundImage: `radial-gradient(38% 48% at 50% 46%, ${glow}, transparent 72%)` }}
     >
-      <p className="font-display text-6xl leading-none text-accent">{celebration.title}</p>
+      <p className="font-display text-6xl leading-none text-primary">{celebration.title}</p>
       {item && (
         <div className="flex w-[34rem] flex-col items-center gap-6" style={{ animation: "kf-reward-pop 500ms ease-out both" }}>
           <LookPreview user={user} kind={item.kind} item={item} size="big" />
@@ -521,7 +517,7 @@ function CelebrationOverlay({
           <span className={cn("rounded-full px-6 py-2 text-2xl font-bold", RARITY_STYLE[item.rarity])}>
             {t.tv.shop.kindLabel(t.rewards.rarity[item.rarity], item.kind)}
           </span>
-          <p className="text-2xl text-white/75">{t.tv.shop.onProfile}</p>
+          <p className="text-2xl text-muted-foreground">{t.tv.shop.onProfile}</p>
         </div>
       )}
       <TvButton size="lg" onClick={onClose} className="min-w-[22rem]">

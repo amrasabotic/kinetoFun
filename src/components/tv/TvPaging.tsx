@@ -31,7 +31,7 @@ export function TvPageTile({
       onClick={onClick}
       aria-label={direction === "previous" ? r.previousPage : r.nextPage}
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-3xl bg-white/[0.07] text-white transition hover:bg-white/[0.12] disabled:opacity-20",
+        "flex shrink-0 items-center justify-center rounded-3xl bg-card/80 text-foreground shadow-[0_12px_26px_-18px_rgba(26,46,116,0.5)] transition hover:bg-card disabled:opacity-30 disabled:shadow-none",
         narrow ? "w-24" : "w-28",
       )}
     >

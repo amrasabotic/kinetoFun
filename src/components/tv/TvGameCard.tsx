@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Heart, Lock } from "lucide-react";
 import type { Game } from "@/types";
 import { useI18n } from "@/features/i18n/I18nProvider";
+import { TvCover } from "./TvCover";
 
 /** Large game tile for the TV games home, sized to be read from the sofa. */
 export function TvGameCard({ game, favorite }: { game: Game; favorite: boolean }) {
@@ -15,14 +15,9 @@ export function TvGameCard({ game, favorite }: { game: Game; favorite: boolean }
     <Link
       href={`/tvsetup/games/${game.id}`}
       data-focusable
-      className="relative flex h-full overflow-hidden rounded-3xl bg-card shadow-[0_16px_32px_-18px_rgba(0,0,0,0.9)]"
+      className="relative flex h-full overflow-hidden rounded-3xl bg-card shadow-[0_18px_36px_-18px_rgba(26,46,116,0.55)]"
     >
-      {image ? (
-        // A TV page shows every tile at once, so no cover waits for a scroll that never comes.
-        <Image src={image} alt="" fill sizes="25vw" className="object-cover" loading="eager" />
-      ) : (
-        <div className={`absolute inset-0 bg-gradient-to-br ${game.cover}`} />
-      )}
+      <TvCover src={image} gradient={game.cover} sizes="25vw" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
       <div className="absolute right-4 top-4 flex gap-2">

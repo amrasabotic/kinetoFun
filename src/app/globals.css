@@ -169,6 +169,7 @@
   /* Defined only inside .tv-shell (features/tv/tv-theme.css). */
   --color-ticket: var(--ticket);
   --color-ticket-foreground: var(--ticket-foreground);
+  --color-ticket-text: var(--ticket-text);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-epic: var(--epic);

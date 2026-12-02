@@ -132,7 +132,7 @@ export default function TvGetStartedPage() {
     return (
       <div className="flex flex-col items-center gap-8 text-center" role="status">
         <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-white/75">{g.claiming}</p>
+        <p className="text-3xl text-muted-foreground">{g.claiming}</p>
       </div>
     );
   }
@@ -141,7 +141,7 @@ export default function TvGetStartedPage() {
     return (
       <div className="flex flex-col items-center gap-10 text-center" role="alert">
         <h1 className="font-display text-6xl">{t.common.error.title}</h1>
-        <p className="max-w-2xl text-3xl text-white/75">{error}</p>
+        <p className="max-w-2xl text-3xl text-muted-foreground">{error}</p>
         <TvButton size="lg" onClick={handleDisconnect} disabled={leaving}>
           {g.startOver}
         </TvButton>
@@ -152,16 +152,16 @@ export default function TvGetStartedPage() {
   const firstName = (userName ?? g.player).split(" ")[0];
 
   return (
-    <div className="flex flex-col items-center gap-12 text-center">
-      <LanguagePicker variant="tv" tone="dark" className="fixed right-10 top-10 z-20 [&_button]:min-w-0 [&_button]:px-8 [&_button]:py-4 [&_button]:text-2xl" />
+    <div className="flex flex-col items-center gap-[clamp(1.5rem,4.5vh,3rem)] text-center">
+      <LanguagePicker variant="tv" tone="light" className="fixed right-10 top-10 z-20 [&_button]:min-w-0 [&_button]:px-8 [&_button]:py-4 [&_button]:text-2xl" />
       <TvLogo />
 
       <div className="flex flex-col items-center gap-5">
-        <PartyPopper className="h-20 w-20 text-accent" />
-        <h1 className="font-display text-7xl leading-[1.05]">{g.welcome(firstName)}</h1>
-        <p className="text-3xl text-white/75">{g.ready}</p>
-        <p className="mt-2 flex items-center gap-4 text-3xl font-bold text-white/85">
-          <Hand className="h-9 w-9 shrink-0 text-accent" aria-hidden />
+        <PartyPopper className="h-20 w-20 text-destructive" />
+        <h1 className="font-display text-[clamp(3rem,7vh,4.5rem)] leading-[1.05]">{g.welcome(firstName)}</h1>
+        <p className="text-3xl text-muted-foreground">{g.ready}</p>
+        <p className="mt-2 flex items-center gap-4 text-3xl font-bold">
+          <Hand className="h-9 w-9 shrink-0 text-primary" aria-hidden />
           {g.hold}
         </p>
       </div>
@@ -177,7 +177,7 @@ export default function TvGetStartedPage() {
       <div className="flex min-h-[8.5rem] items-start justify-center">
         {confirmingDisconnect ? (
           <div className="flex flex-col items-center gap-6" role="alertdialog" aria-label={g.disconnectAria}>
-            <p className="text-2xl text-white/80">{g.disconnectPrompt}</p>
+            <p className="text-2xl text-muted-foreground">{g.disconnectPrompt}</p>
             <div className="flex items-center gap-6">
               <TvButton variant="secondary" onClick={cancelDisconnect} disabled={leaving}>
                 {g.keep}
@@ -192,7 +192,7 @@ export default function TvGetStartedPage() {
             type="button"
             data-focusable
             onClick={askDisconnect}
-            className="h-16 rounded-full border-2 border-white/15 px-10 text-2xl font-bold text-white/70 transition hover:border-white/30 hover:text-white"
+            className="h-16 rounded-full border-2 border-foreground/15 bg-card/60 px-10 text-2xl font-bold text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
           >
             {g.notYou}
           </button>

@@ -11,8 +11,8 @@ import { useI18n } from "@/features/i18n/I18nProvider";
 interface PairingQrProps {
   /** Absolute URL the phone should open. Contains only the pairing code. */
   value: string;
-  /** Rendered edge length in px. Large by default — this is a TV. */
-  size?: number;
+  /** Rendered edge length: px, or a CSS length that follows the screen height. */
+  size?: number | string;
 }
 
 export function PairingQr({ value, size = 420 }: PairingQrProps) {
@@ -42,7 +42,7 @@ export function PairingQr({ value, size = 420 }: PairingQrProps) {
 
   return (
     <div
-      className="flex items-center justify-center rounded-[2rem] bg-white p-6 shadow-2xl shadow-black/40"
+      className="flex items-center justify-center rounded-[2rem] bg-white p-6 shadow-[0_24px_50px_-20px_rgba(26,46,116,0.45)] ring-1 ring-[#1a2e74]/10"
       style={{ width: size, height: size }}
     >
       {dataUrl ? (

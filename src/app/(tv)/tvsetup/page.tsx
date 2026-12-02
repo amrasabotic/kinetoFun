@@ -50,8 +50,9 @@ function TvSetup() {
   const w = t.tv.welcome;
 
   return (
-    <div className="flex flex-col items-center gap-7 text-center">
-      <LanguagePicker variant="tv" tone="dark" className="fixed right-10 top-10 z-20 [&_button]:min-w-0 [&_button]:px-8 [&_button]:py-4 [&_button]:text-2xl" />
+    // The bottom padding keeps the code clear of the hand hint on shorter screens.
+    <div className="flex flex-col items-center gap-[clamp(0.75rem,2.4vh,1.6rem)] pb-[clamp(3rem,9vh,5rem)] text-center">
+      <LanguagePicker variant="tv" tone="light" className="fixed right-10 top-10 z-20 [&_button]:min-w-0 [&_button]:px-8 [&_button]:py-4 [&_button]:text-2xl" />
 
       {/* Network trouble is a state, not a broken screen: the QR stays up and
           the hook keeps retrying behind this bar. It sits in the top corner,
@@ -59,15 +60,15 @@ function TvSetup() {
       {(error || reconnecting) && (
         <div
           className={cn(
-            "fixed left-10 top-10 z-20 flex max-w-[44rem] items-center gap-5 rounded-3xl border-2 bg-card py-3 pl-7 pr-3 text-left text-2xl shadow-[0_16px_36px_-16px_rgba(0,0,0,0.9)]",
-            error ? "border-destructive/45" : "border-accent/35",
+            "fixed left-10 top-10 z-20 flex max-w-[44rem] items-center gap-5 rounded-3xl border-2 bg-card py-3 pl-7 pr-3 text-left text-2xl shadow-[0_16px_36px_-16px_rgba(26,46,116,0.5)]",
+            error ? "border-destructive/45" : "border-ticket",
           )}
           role={error ? "alert" : "status"}
         >
           {error ? (
             <>
               <TriangleAlert className="h-8 w-8 shrink-0 text-destructive" />
-              <span className="min-w-0 flex-1 text-white/90">{serverText(error)}</span>
+              <span className="min-w-0 flex-1">{serverText(error)}</span>
               <TvButton onClick={regenerate}>
                 <RefreshCw className="h-6 w-6" />
                 {t.common.actions.retry}
@@ -75,31 +76,31 @@ function TvSetup() {
             </>
           ) : (
             <>
-              <WifiOff className="h-8 w-8 shrink-0 text-accent" />
-              <span className="py-3 pr-4 text-accent">{w.reconnecting}</span>
+              <WifiOff className="h-8 w-8 shrink-0 text-ticket-text" />
+              <span className="py-3 pr-4">{w.reconnecting}</span>
             </>
           )}
         </div>
       )}
 
-      <header className="flex flex-col items-center gap-5">
+      <header className="flex flex-col items-center gap-[clamp(0.5rem,2vh,1.25rem)]">
         <TvLogo />
-        <h1 className="font-display text-7xl leading-[1.05]">{w.title}</h1>
-        <p className="max-w-3xl text-3xl text-white/75">{w.scan}</p>
+        <h1 className="font-display text-[clamp(2.5rem,6.5vh,4.5rem)] leading-[1.05]">{w.title}</h1>
+        <p className="max-w-3xl text-3xl text-muted-foreground">{w.scan}</p>
       </header>
 
       {session && !isPaired ? (
         <div className="flex flex-col items-center gap-5">
-          <PairingQr value={session.joinUrl} size={360} />
+          <PairingQr value={session.joinUrl} size="min(360px, 27vh)" />
 
           <div className="flex items-baseline gap-5">
-            <p className="text-2xl text-white/70">{w.code}</p>
-            <p className="font-mono text-6xl font-bold tracking-[0.2em] text-accent">
+            <p className="text-2xl text-muted-foreground">{w.code}</p>
+            <p className="font-mono text-[clamp(2.5rem,6vh,3.75rem)] font-bold tracking-[0.2em] text-foreground">
               {session.pairingCode}
             </p>
           </div>
 
-          <p className="text-2xl text-white/70" aria-live="polite">
+          <p className="text-2xl text-muted-foreground" aria-live="polite">
             {secondsLeft > 0
               ? w.expires(formatCountdown(secondsLeft))
               : w.generating}
@@ -107,11 +108,11 @@ function TvSetup() {
         </div>
       ) : (
         <div
-          className="flex h-[360px] w-[360px] flex-col items-center justify-center gap-6 rounded-[2rem] border-2 border-white/10 bg-card"
+          className="flex aspect-square w-[min(360px,27vh)] flex-col items-center justify-center gap-6 rounded-[2rem] bg-card shadow-[0_24px_50px_-20px_rgba(26,46,116,0.45)]"
           role="status"
         >
           <LoaderCircle className="h-16 w-16 animate-spin text-primary" />
-          <p className="text-2xl text-white/75">
+          <p className="text-2xl text-muted-foreground">
             {isPaired ? w.connecting : w.preparing}
           </p>
         </div>

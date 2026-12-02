@@ -4,11 +4,11 @@
 // A stop between the grid and the game, so a stray hold never launches one.
 
 import { useState } from "react";
-import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Heart, LoaderCircle, Play, Trophy } from "lucide-react";
 import { UnlockWorldButton } from "@/components/game/UnlockWorldButton";
 import { TvButton, TvButtonLink } from "@/components/tv/TvButton";
+import { TvCover } from "@/components/tv/TvCover";
 import { TvTicketLink } from "@/components/tv/TvTickets";
 import { useSession } from "@/features/auth/session-context";
 import { useGames } from "@/features/games/useGames";
@@ -80,28 +80,24 @@ export default function TvGamePage() {
       </div>
 
       <div className="flex min-h-0 flex-1 items-center gap-14">
-        <div className="relative aspect-video w-[48%] shrink-0 overflow-hidden rounded-3xl bg-card shadow-[0_24px_48px_-24px_rgba(0,0,0,0.95)]">
-          {image ? (
-            <Image src={image} alt="" fill sizes="48vw" className="object-cover" priority />
-          ) : (
-            <div className={`absolute inset-0 bg-gradient-to-br ${game.cover}`} />
-          )}
+        <div className="relative aspect-video w-[48%] shrink-0 overflow-hidden rounded-3xl bg-card shadow-[0_28px_56px_-24px_rgba(26,46,116,0.55)]">
+          <TvCover src={image} gradient={game.cover} sizes="48vw" />
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <h1 className="font-display text-7xl leading-[1.05]">{game.title}</h1>
-          <p className="text-3xl text-white/80">{game.tagline}</p>
-          <p className="text-2xl text-white/70">
-            <span className="text-accent">{fmt.category(game.category)}</span> · {fmt.players(game.players)} · {d.about(game.durationMinutes)}
+          <p className="text-3xl text-muted-foreground">{game.tagline}</p>
+          <p className="text-2xl text-muted-foreground">
+            <span className="font-bold text-primary">{fmt.category(game.category)}</span> · {fmt.players(game.players)} · {d.about(game.durationMinutes)}
           </p>
 
           {(top || mine) && (
             <div className="flex flex-wrap gap-8 text-2xl">
               {top && (
                 <p className="flex items-center gap-3">
-                  <Trophy className="h-7 w-7 text-accent" />
+                  <Trophy className="h-7 w-7 text-ticket-text" />
                   {d.topScore(fmt.number(top.score))}
-                  <span className="text-white/70">· {top.user.displayName}</span>
+                  <span className="text-muted-foreground">· {top.user.displayName}</span>
                 </p>
               )}
               {mine && <p>{d.yourBest(fmt.number(mine.score))}</p>}

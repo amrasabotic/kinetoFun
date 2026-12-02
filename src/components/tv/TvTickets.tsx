@@ -11,7 +11,7 @@ export function TvTicketLink({ tickets }: { tickets: number }) {
     <Link
       href="/tvsetup/shop"
       data-focusable
-      className="flex h-16 items-center gap-3 rounded-full bg-ticket pl-7 pr-2 text-2xl font-extrabold text-ticket-foreground shadow-[0_12px_28px_-12px_rgba(249,178,51,0.6)]"
+      className="flex h-16 items-center gap-3 rounded-full bg-ticket pl-7 pr-2 text-2xl font-extrabold text-ticket-foreground shadow-[0_14px_30px_-12px_rgba(214,140,10,0.6)]"
     >
       <Ticket className="h-7 w-7" />
       <span className="font-display tabular-nums">{fmt.number(tickets)}</span>

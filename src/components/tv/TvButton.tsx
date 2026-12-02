@@ -8,10 +8,11 @@ type Variant = "primary" | "secondary" | "danger" | "ticket";
 type Size = "md" | "lg" | "xl" | "tall";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-primary text-primary-foreground shadow-[0_12px_28px_-10px_rgba(26,172,224,0.7)]",
-  secondary: "border-2 border-white/15 bg-card text-foreground shadow-[0_10px_24px_-14px_rgba(0,0,0,0.9)]",
-  danger: "bg-destructive text-destructive-foreground shadow-[0_12px_28px_-12px_rgba(247,38,124,0.7)]",
-  ticket: "bg-ticket text-ticket-foreground shadow-[0_12px_28px_-12px_rgba(249,178,51,0.6)]",
+  primary:
+    "bg-[linear-gradient(180deg,#1597cf_0%,#0b7db0_100%)] text-primary-foreground shadow-[0_14px_30px_-12px_rgba(11,125,176,0.75)]",
+  secondary: "border-2 border-border bg-card text-foreground shadow-[0_12px_26px_-16px_rgba(26,46,116,0.45)]",
+  danger: "bg-destructive text-destructive-foreground shadow-[0_14px_30px_-12px_rgba(219,20,104,0.6)]",
+  ticket: "bg-ticket text-ticket-foreground shadow-[0_14px_30px_-12px_rgba(214,140,10,0.6)]",
 };
 
 // Hand targets: these heights are what a player can hold still over from the sofa.

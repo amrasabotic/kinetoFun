@@ -58,10 +58,10 @@ export function OfflineGuard() {
   if (!offline) return null;
 
   return (
-    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-12 bg-background bg-[radial-gradient(70%_45%_at_50%_-6%,rgba(26,172,224,0.2),transparent_72%)]">
+    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-12 bg-[linear-gradient(170deg,#dff0ff_0%,#f1f8ff_45%,#fff6e6_100%)]">
       <TvLogo plain />
-      <div className="h-16 w-16 animate-spin rounded-full border-[7px] border-white/10 border-t-primary" />
-      <p className="text-4xl font-bold text-white/80">{t.tv.offline}</p>
+      <div className="h-16 w-16 animate-spin rounded-full border-[7px] border-border border-t-ring" />
+      <p className="text-4xl font-bold">{t.tv.offline}</p>
     </div>
   );
 }

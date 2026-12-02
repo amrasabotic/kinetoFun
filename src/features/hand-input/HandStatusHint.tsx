@@ -44,7 +44,7 @@ export function HandStatusHint({
     delay = "1s";
   } else if (status === "ready") {
     if (handVisible) return null;
-    icon = <Hand className="h-7 w-7 text-accent" />;
+    icon = <Hand className="h-7 w-7 text-primary" />;
     text = h.raise;
     delay = "2s";
   } else {
@@ -60,7 +60,7 @@ export function HandStatusHint({
       className="pointer-events-none fixed inset-x-0 bottom-8 z-[999] flex justify-center px-6"
     >
       <div
-        className="flex items-center gap-4 rounded-full border-2 border-white/15 bg-card px-8 py-4 text-2xl font-bold text-white/90 shadow-[0_16px_36px_-14px_rgba(0,0,0,0.9)]"
+        className="flex items-center gap-4 rounded-full border-2 border-border bg-card px-8 py-4 text-2xl font-bold text-foreground shadow-[0_16px_36px_-14px_rgba(26,46,116,0.5)]"
         style={{ animation: `kf-hint-in 0.5s ease ${delay} both` }}
       >
         {icon}

@@ -72,10 +72,10 @@ export function UnlockWorldButton({
           className={cn(
             "inline-flex h-24 shrink-0 items-center justify-center gap-4 whitespace-nowrap rounded-full px-12 text-3xl font-extrabold transition disabled:cursor-not-allowed",
             short
-              ? "bg-white/[0.08] text-white/70"
+              ? "bg-card text-muted-foreground shadow-[0_12px_26px_-16px_rgba(26,46,116,0.45)]"
               : confirming
-                ? "bg-success text-success-foreground shadow-[0_12px_28px_-12px_rgba(90,187,71,0.7)]"
-                : "bg-ticket text-ticket-foreground shadow-[0_12px_28px_-12px_rgba(249,178,51,0.6)]",
+                ? "bg-success text-success-foreground shadow-[0_14px_30px_-12px_rgba(46,139,42,0.6)]"
+                : "bg-ticket text-ticket-foreground shadow-[0_14px_30px_-12px_rgba(214,140,10,0.6)]",
           )}
         >
           {busy ? (
@@ -91,7 +91,7 @@ export function UnlockWorldButton({
             </>
           )}
         </button>
-        {short && <p className="max-w-xl text-2xl text-white/75">{g.needMore(cost - balance)}</p>}
+        {short && <p className="max-w-xl text-2xl text-muted-foreground">{g.needMore(cost - balance)}</p>}
         {failure && (
           <p role="alert" className="max-w-xl text-2xl font-bold text-destructive">
             {failure}

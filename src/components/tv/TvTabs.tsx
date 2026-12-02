@@ -35,8 +35,8 @@ export function TvTabs({
             className={cn(
               "flex h-16 items-center gap-3 rounded-full px-8 text-2xl font-bold transition",
               active
-                ? "bg-primary text-primary-foreground shadow-[0_10px_24px_-12px_rgba(26,172,224,0.8)]"
-                : "bg-white/[0.07] text-white/80 hover:bg-white/[0.12]",
+                ? "bg-[linear-gradient(180deg,#1597cf_0%,#0b7db0_100%)] text-primary-foreground shadow-[0_12px_26px_-12px_rgba(11,125,176,0.75)]"
+                : "bg-card text-foreground/80 shadow-[0_10px_22px_-16px_rgba(26,46,116,0.5)] hover:text-foreground",
             )}
           >
             {Icon && <Icon className="h-7 w-7" aria-hidden />}
