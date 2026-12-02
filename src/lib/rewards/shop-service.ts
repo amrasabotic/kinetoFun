@@ -63,8 +63,8 @@ export async function getShopOverview(userId: string): Promise<ShopOverview> {
       [userId],
     ),
     query<{ item_id: string }>(`SELECT item_id FROM public.user_items WHERE user_id = $1`, [userId]),
-    query<{ id: string; title: string; cover: string | null; cover_image: string | null; unlock_cost: number; unlocked: boolean }>(
-      `SELECT g.id, g.title, g.cover, g.cover_image, g.unlock_cost,
+    query<{ id: string; title: string; cover: string | null; cover_image: string | null; thumbnail: string | null; unlock_cost: number; unlocked: boolean }>(
+      `SELECT g.id, g.title, g.cover, g.cover_image, g.thumbnail, g.unlock_cost,
               (EXISTS (SELECT 1 FROM public.user_unlocked_games u WHERE u.user_id = $1 AND u.game_id = g.id)
                OR EXISTS (SELECT 1 FROM public.game_sessions s WHERE s.user_id = $1 AND s.game_id = g.id)) AS unlocked
        FROM public.games g
@@ -89,7 +89,7 @@ export async function getShopOverview(userId: string): Promise<ShopOverview> {
       gameId: w.id,
       title: w.title,
       cover: w.cover ?? "",
-      coverImage: w.cover_image,
+      coverImage: w.cover_image || w.thumbnail || null,
       unlockCost: w.unlock_cost,
       unlocked: w.unlocked,
     })),

@@ -374,6 +374,7 @@ function FeatureRow({ feature, reverse, children }: { feature: Feature; reverse?
 /** Real games rendered as explorable "worlds" — keeps the live useGames() feature. */
 function WorldCard({ game }: { game: Game }) {
   const { fmt } = useI18n();
+  const image = game.coverImage || game.thumbnail;
   return (
     <Link
       href={`/games/${game.id}`}
@@ -382,7 +383,7 @@ function WorldCard({ game }: { game: Game }) {
     >
       <div className="relative aspect-[4/3] overflow-hidden">
         <CoverImage
-          src={game.coverImage}
+          src={image}
           alt={game.title}
           gradient={game.cover}
           sizes="(max-width:768px) 50vw, 220px"
