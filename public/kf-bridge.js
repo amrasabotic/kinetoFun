@@ -51,7 +51,7 @@
 
   // Same origin as the platform, so the TV flag set by /tvsetup is readable before any game code runs.
   var tvLite = false;
-  try { tvLite = window.localStorage.getItem('kf_tv_mode') === '1'; } catch (e) { /* storage blocked: full quality */ }
+  try { tvLite = window.localStorage.getItem('kf_tv_mode') === '1'; } catch { /* storage blocked: full quality */ }
 
   if (tvLite) {
     // Canvas glows are among the slowest things a Raspberry Pi can draw, and most games add one to every sprite.
@@ -65,7 +65,7 @@
           set: function () { blur.set.call(this, 0); },
         });
       }
-    } catch (e) { /* keep glows */ }
+    } catch { /* keep glows */ }
     // Blurring whatever animates behind a panel is redone every frame.
     var lite = document.createElement('style');
     lite.textContent = '*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}';
@@ -163,7 +163,7 @@
   function gameCursorShown(now) {
     if (now - lastScan > 250) {
       lastScan = now;
-      try { if (scanForCursor()) cursorSeenAt = now; } catch (e) { /* treat as no cursor */ }
+      try { if (scanForCursor()) cursorSeenAt = now; } catch { /* treat as no cursor */ }
     }
     return now - cursorSeenAt < 1000;
   }
@@ -193,7 +193,7 @@
     if (!result || !('landmarks' in result)) return;
     try {
       report(result.landmarks, 'handedness' in result || 'handednesses' in result || 'gestures' in result);
-    } catch (e) { /* never let reporting break a game */ }
+    } catch { /* never let reporting break a game */ }
   };
 
   // Many games detect on every screen refresh; on a TV, an already analysed camera frame returns its result.
@@ -214,7 +214,7 @@
   window.addEventListener('message', function (e) {
     if (!e.data || e.data.type !== 'KF_BACK') return;
     var handled = false;
-    try { handled = typeof window.__kfBack === 'function' && window.__kfBack() === true; } catch (err) { /* treat as not handled */ }
+    try { handled = typeof window.__kfBack === 'function' && window.__kfBack() === true; } catch { /* treat as not handled */ }
     if (handled) window.parent.postMessage({ type: 'KF_BACK_HANDLED' }, '*');
   });
 
@@ -234,11 +234,11 @@
                 var lm = r && r[key];
                 var isHand = key === 'multiHandLandmarks';
                 report(isHand ? lm : lm && [lm], isHand);
-              } catch (e) { /* never let reporting break a game */ }
+              } catch { /* never let reporting break a game */ }
               return cb(r);
             });
           };
-        } catch (e) { /* leave the original class alone */ }
+        } catch { /* leave the original class alone */ }
       },
     });
   }

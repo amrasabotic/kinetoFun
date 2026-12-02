@@ -1,12 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Sidebar, type AdminIdentity } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
 const COLLAPSE_KEY = "kf_admin_sidebar_collapsed";
+const collapseListeners = new Set<() => void>();
+
+function subscribeCollapsed(listener: () => void): () => void {
+  collapseListeners.add(listener);
+  return () => {
+    collapseListeners.delete(listener);
+  };
+}
+
+const readCollapsed = () => localStorage.getItem(COLLAPSE_KEY) === "1";
+// The server cannot see the preference, so it always renders the sidebar expanded.
+const readServerCollapsed = () => false;
 
 export function SuperAdminShell({
   user,
@@ -16,26 +28,20 @@ export function SuperAdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, readServerCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Restore collapse preference.
-  useEffect(() => {
-    setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
-  }, []);
-
   function toggleCollapse() {
-    setCollapsed((v) => {
-      const next = !v;
-      localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-      return next;
-    });
+    localStorage.setItem(COLLAPSE_KEY, collapsed ? "0" : "1");
+    collapseListeners.forEach((l) => l());
   }
 
   // Close the mobile drawer on navigation.
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
     setMobileOpen(false);
-  }, [pathname]);
+  }
 
   // Lock body scroll while the drawer is open.
   useEffect(() => {

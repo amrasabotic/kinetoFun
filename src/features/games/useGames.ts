@@ -28,12 +28,7 @@ export function useGames(): UseGames {
   useEffect(() => {
     let active = true;
 
-    if (cachedGames) {
-      setGames(cachedGames);
-      setLoading(false);
-      return;
-    }
-
+    // Once loaded, inflight stays resolved, so a cached catalog settles here too.
     inflight ??= fetchGames();
     inflight
       .then((list) => {

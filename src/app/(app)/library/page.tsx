@@ -27,12 +27,16 @@ function LibraryContent() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    const slug = searchParams.get("category");
-    if (!slug || categories.length === 0) return;
-    const match = categories.find((c) => c.slug === slug.toLowerCase());
+  // Preselect the category named in the URL on each navigation; the user can still change it.
+  const [prevSearchParams, setPrevSearchParams] = useState(searchParams);
+  const [prevCategories, setPrevCategories] = useState(categories);
+  if (searchParams !== prevSearchParams || categories !== prevCategories) {
+    setPrevSearchParams(searchParams);
+    setPrevCategories(categories);
+    const slug = searchParams.get("category")?.toLowerCase();
+    const match = slug ? categories.find((c) => c.slug === slug) : undefined;
     if (match) setSelectedCategory(match);
-  }, [searchParams, categories]);
+  }
 
   const results = useMemo(() => {
     let filtered = searchGames(games, query);

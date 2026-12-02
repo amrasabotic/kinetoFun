@@ -87,20 +87,37 @@ export default function LeaderboardsPage() {
   }, []);
 
   // Load leaderboard when game or page changes
+  const boardKey = selectedGame ? `${selectedGame}:${page}` : null;
+  const [prevBoardKey, setPrevBoardKey] = useState<string | null>(null);
+  if (boardKey !== prevBoardKey) {
+    setPrevBoardKey(boardKey);
+    if (boardKey) {
+      setLoading(true);
+      setError(null);
+      setExpanded(null);
+    }
+  }
+
   useEffect(() => {
     if (!selectedGame) return;
-    setLoading(true);
-    setError(null);
-    setExpanded(null);
+    let active = true;
     fetch(`/api/admin/scores?gameId=${selectedGame}&page=${page}&limit=${PAGE_SIZE}`)
       .then((r) => r.ok ? r.json() : r.json().then((j) => Promise.reject(j.error ?? "Failed")))
       .then((j) => {
+        if (!active) return;
         setPlayers(j.players ?? []);
         setTotal(j.total ?? 0);
         setTotalPages(j.totalPages ?? 1);
       })
-      .catch((e) => setError(serverText(typeof e === "string" ? e : "Failed to load leaderboard.")))
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (active) setError(serverText(typeof e === "string" ? e : "Failed to load leaderboard."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [selectedGame, page, serverText]);
 
   function handleGameChange(gameId: string) {

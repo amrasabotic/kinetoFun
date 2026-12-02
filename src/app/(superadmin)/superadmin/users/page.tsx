@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   Users as UsersIcon,
   ShieldCheck,
@@ -56,6 +56,8 @@ export default function UsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // "New this week" counts back from when the list arrived, keeping render pure.
+  const [loadedAt, setLoadedAt] = useState(0);
 
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
@@ -69,38 +71,40 @@ export default function UsersPage() {
   const { t, fmt, serverText } = useI18n();
   const u_ = t.adminUsers;
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/users");
-      if (!res.ok) throw new Error("Failed to load users.");
-      const json = await res.json();
-      setUsers(json.users as AdminUser[]);
-    } catch (err) {
-      setError(serverText(err instanceof Error ? err.message : "Failed to load users."));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loadUsers = useEffectEvent(() => {
+    fetch("/api/admin/users")
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load users.");
+        return res.json();
+      })
+      .then((json) => {
+        setUsers(json.users as AdminUser[]);
+        setLoadedAt(Date.now());
+      })
+      .catch((err) => setError(serverText(err instanceof Error ? err.message : "Failed to load users.")))
+      .finally(() => setLoading(false));
+  });
 
   useEffect(() => {
-    void load();
+    loadUsers();
   }, []);
 
   // Reset to page 1 when filters change.
-  useEffect(() => {
+  const filterKey = JSON.stringify([query, roleFilter, sort]);
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
     setPage(1);
-  }, [query, roleFilter, sort]);
+  }
 
   const summary = useMemo(() => {
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const weekAgo = loadedAt - 7 * 24 * 60 * 60 * 1000;
     return {
       total: users.length,
       admins: users.filter((u) => u.role === "admin" || u.role === "superadmin").length,
       newWeek: users.filter((u) => new Date(u.createdAt).getTime() > weekAgo).length,
     };
-  }, [users]);
+  }, [users, loadedAt]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

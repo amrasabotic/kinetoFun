@@ -4,13 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 
 export function useUserRating(gameId: string | null) {
   const [rating, setRating] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(gameId));
+  const [prevGameId, setPrevGameId] = useState(gameId);
+  if (gameId !== prevGameId) {
+    setPrevGameId(gameId);
+    setLoading(Boolean(gameId));
+  }
 
   useEffect(() => {
-    if (!gameId) {
-      setLoading(false);
-      return;
-    }
+    if (!gameId) return;
 
     let active = true;
 

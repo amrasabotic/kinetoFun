@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useSession } from "@/features/auth/session-context";
 
 const STORAGE_KEY = "kinetofun-display-settings";
@@ -63,23 +63,29 @@ function setSettings(next: DisplaySettings): void {
   emit();
 }
 
+function subscribe(listener: () => void): () => void {
+  if (!initialized) {
+    initialized = true;
+    settings = loadFromStorage();
+    applyToDom(settings);
+  }
+  listeners.add(listener);
+  // Stored settings were only just read, so let this subscriber pick them up.
+  listener();
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const getSettings = () => settings;
+const getDefaultSettings = () => DEFAULT_SETTINGS;
+const getInitialized = () => initialized;
+const getNotInitialized = () => false;
+
 export function useSettings() {
   const { user } = useSession();
-  const [, forceRender] = useState(0);
-
-  useEffect(() => {
-    if (!initialized) {
-      initialized = true;
-      settings = loadFromStorage();
-      applyToDom(settings);
-    }
-    const listener = () => forceRender((n) => n + 1);
-    listeners.add(listener);
-    forceRender((n) => n + 1);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
+  const current = useSyncExternalStore(subscribe, getSettings, getDefaultSettings);
+  const isLoaded = useSyncExternalStore(subscribe, getInitialized, getNotInitialized);
 
   // One-time sync from the signed-in user's server-persisted preference (the
   // cross-device source of truth) once it becomes available after login.
@@ -111,8 +117,8 @@ export function useSettings() {
   );
 
   return {
-    settings,
+    settings: current,
     updateSettings,
-    isLoaded: initialized,
+    isLoaded,
   };
 }

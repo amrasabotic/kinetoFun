@@ -163,7 +163,11 @@ export function TopBar() {
   }, []);
 
   // Close mobile menu on route change.
-  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setMobileOpen(false);
+  }
 
   return (
     <>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -16,7 +16,6 @@ import {
   Archive,
   FolderTree,
   X,
-  SlidersHorizontal,
   ArrowUpDown,
   BarChart2,
   Lock,
@@ -111,32 +110,34 @@ export default function GamesPage() {
   const { t, fmt, serverText } = useI18n();
   const g_ = t.adminGames;
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const [gRes, cRes] = await Promise.all([
-        fetch("/api/admin/games"),
-        fetch("/api/admin/categories"),
-      ]);
-      if (!gRes.ok) throw new Error("Failed to load games.");
-      const gJson = await gRes.json();
-      setGames(gJson.games as Game[]);
-      if (cRes.ok) setCategories((await cRes.json()).categories as Category[]);
-    } catch (err) {
-      setError(serverText(err instanceof Error ? err.message : "Failed to load games."));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loadGames = useEffectEvent(() => {
+    Promise.all([
+      fetch("/api/admin/games"),
+      fetch("/api/admin/categories"),
+    ])
+      .then(async ([gRes, cRes]) => {
+        if (!gRes.ok) throw new Error("Failed to load games.");
+        const gJson = await gRes.json();
+        setGames(gJson.games as Game[]);
+        if (cRes.ok) setCategories((await cRes.json()).categories as Category[]);
+      })
+      .catch((err) => {
+        setError(serverText(err instanceof Error ? err.message : "Failed to load games."));
+      })
+      .finally(() => setLoading(false));
+  });
 
   useEffect(() => {
-    void load();
+    loadGames();
   }, []);
-  useEffect(() => {
+
+  const filterKey = JSON.stringify([query, category, status, difficulty, ageGroup, sort]);
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
     setPage(1);
     setSelected(new Set());
-  }, [query, category, status, difficulty, ageGroup, sort]);
+  }
 
   const summary = useMemo(
     () => ({

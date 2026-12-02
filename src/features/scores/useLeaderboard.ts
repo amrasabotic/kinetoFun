@@ -34,22 +34,23 @@ export function useLeaderboard(gameId: string | null = null): UseLeaderboard {
   const [entries, setEntries] = useState<LeaderboardEntry[]>(cache.get(key) ?? []);
   const [loading, setLoading] = useState(!cache.has(key));
   const [error, setError] = useState<string | null>(null);
+  const [prevKey, setPrevKey] = useState(key);
+  if (key !== prevKey) {
+    setPrevKey(key);
+    const hit = cache.get(key);
+    if (hit) setEntries(hit);
+    setLoading(!hit);
+    setError(null);
+  }
 
   useEffect(() => {
     let active = true;
     const k = gameId ?? "global";
+    const hit = cache.get(k);
 
-    if (cache.has(k)) {
-      setEntries(cache.get(k)!);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
-    const req = inflight.get(k) ?? fetchBoard(gameId);
-    inflight.set(k, req);
+    // A cache hit still settles through the promise, in case it filled after render.
+    const req = hit ? Promise.resolve(hit) : (inflight.get(k) ?? fetchBoard(gameId));
+    if (!hit) inflight.set(k, req);
 
     req
       .then((list) => {
