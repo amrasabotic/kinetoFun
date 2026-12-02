@@ -15,20 +15,48 @@ pairing page, with the webcam allowed for the site so no permission prompt ever 
 
 ## Install
 
-On a fresh Raspberry Pi OS Trixie 64-bit (desktop), as the user that should run the kiosk:
+A unit is installed from a laptop over SSH. The laptop builds a kit bundle from one commit of
+this repository, copies it into the unit's memory (`/dev/shm`), runs `setup.sh` from there and
+removes it. The unit never holds the repository, its history or any login, and never needs
+access to GitHub. Never clone the repository onto a unit.
 
-    git clone <repository> && cd <repository>/device/raspberry-pi
-    sudo ./setup.sh KF-TV-001 --wifi-country=AL
-    sudo reboot
+1. Flash Raspberry Pi OS Trixie 64-bit (desktop) with Raspberry Pi Imager. Set the user that
+   should run the kiosk, a host name and SSH. While preparing a unit, connect a network cable and
+   leave Wi-Fi empty in Imager: the workshop's Wi-Fi password then never lands on the card.
+   Customers never need a cable; they connect Wi-Fi from a phone (see Wi-Fi setup).
+2. From the repository root on the laptop (Git Bash on Windows):
+
+       bash device/install-unit.sh kineto@kinetofun-pi.local KF-TV-001 --wifi-country=AL
+
+   It prints the kit's commit and checksum, then the output of `setup.sh`, which ends with
+   `Done.`. `sudo` on the unit asks for the user's password; without an SSH key, the SSH
+   password is asked twice before that (copy, then run). Options for `ssh` and `scp`, such as a
+   key, go in `KF_SSH_OPTS`, for example `KF_SSH_OPTS="-i $HOME/.ssh/kinetofun"` (no spaces
+   inside a path).
+3. Restart the unit: `ssh -t kineto@kinetofun-pi.local sudo reboot`.
+
+The kit is `device/raspberry-pi` at the current commit. The script refuses while that folder has
+uncommitted changes; `KIT_REF=<commit>` installs another commit, and `KIT_REF=$(git stash create)`
+tries uncommitted changes to tracked files. The unit records the commit in
+`/etc/kinetofun/kit-rev`.
 
 `KF-TV-001` is this unit's device key. Use a different key for every unit: the server ties
 pairing and the signed-in account to the key. Keys are 3 to 64 letters, digits, `-` or `_`.
-A second argument overrides the site, for example `https://staging.example.com` (an origin only:
-no path, no quotes).
+An argument after the key overrides the site, for example `https://staging.example.com` (an
+origin only: no path, no quotes).
 
 `--wifi-country` is the two-letter code of the country the unit ships to. The Wi-Fi radio stays
 blocked until it is set. Kosovo (`XK`) is not in the regulatory database, so use `AL` there.
 It can be left out when the Pi already has a country set.
+
+Without a network between the laptop and the unit, use a kit file on a USB stick.
+`bash device/install-unit.sh --build-only` writes `dist/pi-kit/kinetofun-kit-<commit>.tar` and its
+`.sha256`. Copy both to the stick, then on the unit, in the stick's folder:
+
+    sha256sum -c kinetofun-kit-<commit>.tar.sha256
+    mkdir /dev/shm/kit && tar -xf kinetofun-kit-<commit>.tar -C /dev/shm/kit --strip-components=2
+    sudo bash /dev/shm/kit/setup.sh KF-TV-001 --wifi-country=AL
+    rm -rf /dev/shm/kit
 
 The first restart after `setup.sh` takes a few minutes longer than usual: the data partition is
 made (see Power-cut protection). The boot logo stays on screen. Do not unplug the unit. Once the
@@ -42,10 +70,10 @@ TV shows the Wi-Fi setup screen or the TV page, switch protection on, restart, a
 data area, the reason is in `/run/kinetofun-data.state` and `/run/kinetofun-datapart.log` (for
 example a card that is too small).
 
-Before shipping, delete any Wi-Fi networks used at the workshop, so the customer's unit goes to
-Wi-Fi setup after 20 seconds instead of retrying them for two minutes. Do this before
-`kinetofun-protect on`: a protected unit cannot be changed by hand, and `on` lists the saved
-networks that will ship with the unit.
+If Wi-Fi was used while preparing the unit, delete those networks before shipping, so the
+customer's unit goes to Wi-Fi setup after 20 seconds instead of retrying them for two minutes.
+Do this before `kinetofun-protect on`: a protected unit cannot be changed by hand, and `on` lists
+the saved networks that will ship with the unit.
 
     nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}' | xargs -r -d '\n' -n1 sudo nmcli connection delete
 
@@ -217,6 +245,7 @@ without a data area.
 | --- | --- |
 | `/etc/chromium/policies/managed/kinetofun.json` | Camera and autoplay allowed for the site; no sign-in, translate or notification prompts |
 | `/etc/kinetofun.env` | The page the kiosk opens, the site origin, the device key and the kiosk user, each in single quotes |
+| `/etc/kinetofun/kit-rev` | The commit the installed kit was built from (only for a kit built by `install-unit.sh`) |
 | `/usr/lib/kinetofun/datapart.sh` | Partition logic used by the early start-up step that makes the data partition |
 | `/etc/initramfs-tools/hooks/kinetofun-datapart`, `/etc/initramfs-tools/scripts/local-premount/kinetofun-datapart` | Put the partition tools and logic into the initramfs and run the step once, before the system is mounted |
 | `/usr/local/sbin/kinetofun-data`, `kinetofun-data.service` | Check, repair or rebuild and mount the data area at every start; bind its folders |
@@ -254,14 +283,19 @@ without a data area.
    `/etc/kinetofun.env` was unusable and the kiosk fell back to another one.
 5. `kinetofun-protect status` exits 0 on a unit that is ready to ship, and
    `cat /run/kinetofun-data.state` prints `ok`.
+6. `cat /etc/kinetofun/kit-rev` names the commit of the installed kit.
+7. The Wi-Fi radio is on, which the customer's Wi-Fi setup needs: `/usr/sbin/rfkill list wifi`
+   shows `Soft blocked: no` and `Hard blocked: no`, `nmcli radio wifi` prints `enabled`, and
+   `/usr/sbin/iw reg get` shows the country given at install.
 
 ## Changing the device key or site
 
 Edit `/etc/kinetofun.env` and the policy file, then reboot. Keep every value in single quotes, for
 example `KF_URL='https://kineto.fun/tvsetup?device=KF-TV-001&handdebug=1'`; without them an `&`
 cuts the address. If `KF_URL` is missing or unusable, the kiosk opens the site from `KF_ORIGIN`
-with `KF_DEVICE_KEY`, or `https://kineto.fun/tvsetup` when those are missing too. Re-running
-`setup.sh` also works. On a protected unit, switch protection off first (see Updates).
+with `KF_DEVICE_KEY`, or `https://kineto.fun/tvsetup` when those are missing too. Installing the
+kit again with the new key or site also works. On a protected unit, switch protection off first
+(see Updates).
 
 ## Updates
 
@@ -277,6 +311,19 @@ never updates its system or browser by itself. Update it like this:
 
 `setup.sh` refuses to run while protection is active and asks for the same `off` and restart. On a
 unit that was never protected, `sudo apt update && sudo apt full-upgrade` and a reboot are enough.
+
+A kit update is the install command from the laptop, between the same `off` and `on`. Give the
+unit's own device key, and its site again if it uses one other than `https://kineto.fun` (setup
+writes the default otherwise). `--wifi-country` can be left out because the unit has one already:
+
+    # on the unit
+    sudo kinetofun-protect off
+    sudo reboot
+    # on the laptop
+    bash device/install-unit.sh kineto@kinetofun-pi.local KF-TV-001
+    # on the unit
+    sudo kinetofun-protect on
+    sudo reboot
 
 ## Verified on hardware
 
@@ -308,8 +355,13 @@ NetworkManager 1.52:
 - With `data=journal`, a pairing made from a phone survived an instant reset about three minutes
   later: the TV came back paired.
 - One press of the case button powers the unit off with no window; the next press starts it.
+- An install with `install-unit.sh` over SSH, on a unit set back to the radio state of a fresh
+  card (radio blocked, no Wi-Fi country, setup service off): the installed files matched the
+  commit, `kit-rev` named it, and nothing of the kit or the repository stayed on the card. The
+  radio was on with the given country after setup, after a restart and with protection on; it
+  came up from its saved state, before the setup service switches it on.
 
 Not verified yet: an Android phone joining the hotspot from the QR code and opening the setup
-page; an install from a freshly flashed card with this kit (the hotspot name in the phone's join
-list, the Wi-Fi radio on after setup); a pairing kept through a pulled plug, rather than a reset,
-with `data=journal`.
+page; an install on a freshly flashed card (check the radio with "Checking a unit" and the
+hotspot name in a phone's join list on the first new card); a pairing kept through a pulled
+plug, rather than a reset, with `data=journal`.

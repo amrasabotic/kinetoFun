@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Provisions a Raspberry Pi (Raspberry Pi OS Trixie 64-bit, desktop) as a KinetoFun TV.
-# Usage: sudo ./setup.sh <DEVICE_KEY> [BASE_URL] [--wifi-country=XX]
+# Usage: sudo bash setup.sh <DEVICE_KEY> [BASE_URL] [--wifi-country=XX]
 set -euo pipefail
 
-USAGE="Usage: sudo ./setup.sh <DEVICE_KEY> [BASE_URL] [--wifi-country=XX]"
+USAGE="Usage: sudo bash setup.sh <DEVICE_KEY> [BASE_URL] [--wifi-country=XX]"
 WIFI_COUNTRY=""
 ARGS=()
 for arg in "$@"; do
@@ -65,6 +65,14 @@ KF_ORIGIN='${BASE_URL}'
 KF_DEVICE_KEY='${DEVICE_KEY}'
 KF_KIOSK_USER='${KIOSK_USER}'
 ENV
+# The commit a kit bundle was built from (device/install-unit.sh adds KIT_REV); a kit copied by
+# other means has none, so no stale value is left behind.
+if [[ -f "$HERE/KIT_REV" ]]; then
+  install -d /etc/kinetofun
+  install -m 0644 "$HERE/KIT_REV" /etc/kinetofun/kit-rev
+else
+  rm -f /etc/kinetofun/kit-rev
+fi
 
 # Clock: several NTP sources, plus a service that falls back to the site's time when NTP is blocked.
 install -d /etc/systemd/timesyncd.conf.d
