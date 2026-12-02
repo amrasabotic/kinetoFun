@@ -11,7 +11,6 @@
 // The phone does not need to stay open afterwards — the TV polls for itself.
 
 import { Suspense, useCallback, useEffect, useState } from "react";
-import Image from "next/image";
 import { useParams } from "next/navigation";
 import { CircleCheckBig, LoaderCircle, Tv, TriangleAlert } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -19,6 +18,7 @@ import { useSession } from "@/features/auth/session-context";
 import type { TvSessionView } from "@/lib/tv/pairing";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
+import { TvLogo } from "@/components/tv/TvLogo";
 
 type Phase =
   | "checking"
@@ -30,10 +30,10 @@ type Phase =
   | "error";
 
 
-/** Shared card chrome, matching the existing auth screens. */
+/** One solid surface for every state of the page. */
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-3xl border border-white/[0.08] bg-white/[0.04] p-7 shadow-2xl backdrop-blur-2xl">
+    <div className="rounded-3xl border border-white/10 bg-card p-7 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.85)]">
       {children}
     </div>
   );
@@ -122,7 +122,7 @@ function JoinContent() {
       <Card>
         <div className="flex flex-col items-center gap-4 py-8" role="status">
           <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-white/60">{j.checking}</p>
+          <p className="text-white/70">{j.checking}</p>
         </div>
       </Card>
     );
@@ -133,9 +133,9 @@ function JoinContent() {
       <Card>
         <div className="flex flex-col items-center gap-4 text-center">
           <CircleCheckBig className="h-14 w-14 text-primary" />
-          <h1 className="text-2xl font-black tracking-tight">{j.connected}</h1>
+          <h1 className="font-display text-3xl">{j.connected}</h1>
           <p className="text-white/70">{j.continueOnTv}</p>
-          <p className="pt-2 text-sm text-white/40">
+          <p className="pt-2 text-white/70">
             {j.safeToClose}
           </p>
         </div>
@@ -148,7 +148,7 @@ function JoinContent() {
       <Card>
         <div className="flex flex-col items-center gap-4 text-center" role="alert">
           <TriangleAlert className="h-12 w-12 text-accent" />
-          <h1 className="text-xl font-black tracking-tight">{j.expiredTitle}</h1>
+          <h1 className="font-display text-2xl">{j.expiredTitle}</h1>
           <p className="text-white/70">{j.expired}</p>
         </div>
       </Card>
@@ -160,7 +160,7 @@ function JoinContent() {
       <Card>
         <div className="flex flex-col items-center gap-4 text-center" role="alert">
           <Tv className="h-12 w-12 text-accent" />
-          <h1 className="text-xl font-black tracking-tight">{j.takenTitle}</h1>
+          <h1 className="font-display text-2xl">{j.takenTitle}</h1>
           <p className="text-white/70">
             {j.taken}
           </p>
@@ -172,13 +172,13 @@ function JoinContent() {
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <LanguagePicker tone="dark" />
+        <LanguagePicker tone="dark" className="[&_button]:min-h-11 [&_button]:min-w-11 [&_button]:text-sm" />
       </div>
       <header className="flex flex-col items-center gap-4 text-center">
-        <Image src="/logo.png" alt="KinetoFun" width={150} height={44} priority />
-        <h1 className="text-2xl font-black tracking-tight">{j.title}</h1>
+        <TvLogo size="phone" />
+        <h1 className="font-display text-3xl">{j.title}</h1>
         <p className="text-white/70">{j.subtitle}</p>
-        <p className="font-mono text-lg tracking-[0.3em] text-accent">{code}</p>
+        <p className="font-mono text-xl font-bold tracking-[0.3em] text-accent">{code}</p>
       </header>
 
       <Card>
@@ -209,8 +209,8 @@ function JoinContent() {
             <ButtonLink href={`/login${nextParam}`} fullWidth size="lg">
               {t.common.nav.logIn}
             </ButtonLink>
-            <p className="text-center text-sm text-white/50">{j.noAccount}</p>
-            <ButtonLink href={`/signup${nextParam}`} fullWidth size="lg" variant="secondary">
+            <p className="text-center text-sm text-white/70">{j.noAccount}</p>
+            <ButtonLink href={`/signup${nextParam}`} fullWidth size="lg" variant="secondary" className="bg-secondary! backdrop-blur-none!">
               {t.auth.signup.submit}
             </ButtonLink>
           </div>
@@ -219,14 +219,14 @@ function JoinContent() {
         {message && (
           <p
             role="alert"
-            className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive"
           >
             {message}
           </p>
         )}
       </Card>
 
-      <p className="text-center text-xs text-white/35">
+      <p className="text-center text-sm text-white/70">
         {j.footer}
       </p>
     </div>

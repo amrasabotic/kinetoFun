@@ -19,6 +19,7 @@ export interface HandCursorHandle {
 export function HandCursor({ ref }: { ref: Ref<HandCursorHandle> }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<SVGCircleElement>(null);
+  const edgeRef = useRef<SVGCircleElement>(null);
 
   useImperativeHandle(
     ref,
@@ -33,9 +34,9 @@ export function HandCursor({ ref }: { ref: Ref<HandCursorHandle> }) {
         root.style.opacity = "1";
         root.style.transform = `translate3d(${point.x - SIZE / 2}px, ${point.y - SIZE / 2}px, 0)`;
         root.dataset.engaged = engaged ? "true" : "false";
-        if (progressRef.current) {
-          progressRef.current.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - progress));
-        }
+        const offset = String(CIRCUMFERENCE * (1 - progress));
+        if (progressRef.current) progressRef.current.style.strokeDashoffset = offset;
+        if (edgeRef.current) edgeRef.current.style.strokeDashoffset = offset;
       },
     }),
     [],
@@ -61,6 +62,22 @@ export function HandCursor({ ref }: { ref: Ref<HandCursorHandle> }) {
           stroke="white"
           strokeOpacity={0.85}
           strokeWidth={4}
+        />
+        {/* A wider navy arc under the progress arc: the progress blue is the
+            same blue as the primary buttons, and without a dark edge the fill
+            disappears on exactly the buttons a player is holding over. */}
+        <circle
+          ref={edgeRef}
+          cx={SIZE / 2}
+          cy={SIZE / 2}
+          r={RADIUS}
+          fill="none"
+          stroke="#0a1438"
+          strokeWidth={12}
+          strokeLinecap="round"
+          strokeDasharray={CIRCUMFERENCE}
+          strokeDashoffset={CIRCUMFERENCE}
+          transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
         />
         <circle
           ref={progressRef}

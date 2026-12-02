@@ -1,0 +1,49 @@
+/* Colour tokens for the TV screens and the phone join page, scoped to their
+   layouts so the site's light theme is untouched. These screens are always
+   dark (a TV in a dim living room), but the site's own dark set cannot be
+   reused: its accent is near black and would hide every accent-coloured
+   code, icon and label here, so the accent stays the light brand yellow. */
+.tv-shell {
+  color-scheme: dark;
+  --background: #050a1a;
+  --foreground: #f2f6ff;
+  --card: #0d1838;
+  --card-foreground: #f2f6ff;
+  --popover: #0d1838;
+  --popover-foreground: #f2f6ff;
+  --secondary: #16244d;
+  --secondary-foreground: #f2f6ff;
+  --muted: #101c40;
+  --muted-foreground: #a9b8dc;
+  --border: #26386e;
+  --input: #16244d;
+  --ring: #1aace0;
+  /* One yellow for everything bought with tickets, with dark ink. */
+  --ticket: #f9b233;
+  --ticket-foreground: #2e1d00;
+  --success: #5abb47;
+  --success-foreground: #0b2606;
+  --epic: #9c8fff;
+
+  /* One static wash of the primary colour from the top edge: cheap to paint
+     on a Pi, and a mostly empty screen still reads as lit. */
+  background:
+    radial-gradient(70% 45% at 50% -6%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 72%),
+    var(--background);
+  color: var(--foreground);
+  font-family: "Nunito", var(--font-sans), system-ui, sans-serif;
+}
+
+/* The document behind the shell, so overscroll and the scrollbar track never
+   flash the site's light background. */
+html:has(.tv-shell),
+html:has(.tv-shell) body {
+  color-scheme: dark;
+  background: #050a1a;
+  scrollbar-color: #26386e transparent;
+}
+
+.tv-shell ::selection {
+  background: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: #ffffff;
+}

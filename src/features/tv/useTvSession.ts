@@ -223,7 +223,9 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
         }
         failures += 1;
         setReconnecting(true);
-        if (err instanceof Error && failures >= 5) setError(err.message);
+        // A network failure carries the browser's own wording ("Failed to
+        // fetch"); the TV shows its own sentence instead.
+        if (failures >= 5) setError(err instanceof TvRequestError ? err.message : UNREACHABLE_MESSAGE);
         // Back off so an offline or rate-limited TV isn't asking every 2s, and
         // wait at least as long as the server asks.
         schedule(retryDelayMs(failures, err instanceof TvRequestError ? err.retryAfterSec : null));

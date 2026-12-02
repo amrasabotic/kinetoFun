@@ -3,11 +3,9 @@
 // /tvsetup/games — the TV's home screen: pick a tab, page through games, open one.
 
 import { Suspense, useMemo } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, LoaderCircle, Ticket } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { Game, GameCategory } from "@/types";
-import { cn } from "@/lib/utils";
 import { useSession } from "@/features/auth/session-context";
 import { useGames } from "@/features/games/useGames";
 import { useFavorites } from "@/features/games/useFavorites";
@@ -16,10 +14,12 @@ import { useTvSignedIn } from "@/features/tv/useTvSignedIn";
 import { saveTvHomeQuery } from "@/features/tv/tv-home-state";
 import { tvGames } from "@/features/tv/tv-games";
 import { TvGameCard } from "@/components/tv/TvGameCard";
+import { TvPageTile, TvTileGrid, TV_PAGE_SIZE } from "@/components/tv/TvPaging";
+import { TvTabs } from "@/components/tv/TvTabs";
+import { TvTicketLink } from "@/components/tv/TvTickets";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
 
-const PAGE_SIZE = 8;
 const CATEGORY_ORDER: GameCategory[] = ["Action", "Sports", "Arcade", "Puzzle", "Adventure", "Party"];
 
 interface Tab {
@@ -60,23 +60,23 @@ function TvGamesHome() {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-8" role="status">
         <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-white/60">{h.loading}</p>
+        <p className="text-3xl text-white/75">{h.loading}</p>
       </div>
     );
   }
 
   if (tabs.length === 0) {
     return (
-      <p className="py-40 text-center text-4xl font-bold text-white/70">
+      <p className="py-40 text-center text-4xl font-bold text-white/75">
         {h.empty}
       </p>
     );
   }
 
   const tab = tabs.find((x) => x.id === searchParams.get("tab")) ?? tabs[0];
-  const pageCount = Math.ceil(tab.games.length / PAGE_SIZE);
+  const pageCount = Math.ceil(tab.games.length / TV_PAGE_SIZE);
   const page = Math.min(Math.max(Number(searchParams.get("page")) || 1, 1), pageCount);
-  const visible = tab.games.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const visible = tab.games.slice((page - 1) * TV_PAGE_SIZE, page * TV_PAGE_SIZE);
 
   const show = (tabId: string, pageNumber: number) => {
     const query = `?tab=${encodeURIComponent(tabId)}&page=${pageNumber}`;
@@ -89,79 +89,31 @@ function TvGamesHome() {
   return (
     <div className="flex h-[calc(100vh_-_var(--spacing)*24)] flex-col gap-7">
       <header className="flex items-center justify-between">
-        <h1 className="text-5xl font-black tracking-tight">{h.hi(firstName)}</h1>
+        <h1 className="font-display text-6xl leading-none">{h.hi(firstName)}</h1>
         <div className="flex items-center gap-6">
           <LanguagePicker variant="tv" tone="dark" className="gap-3! [&_button]:min-w-0 [&_button]:h-16 [&_button]:px-6 [&_button]:py-0 [&_button]:text-2xl" />
-          <Link
-            href="/tvsetup/shop"
-            data-focusable
-            className="flex h-16 items-center gap-3 rounded-full bg-amber-400 px-7 text-2xl font-black text-amber-950"
-          >
-            <Ticket className="h-7 w-7" />
-            {user?.tickets ?? 0}
-            <span className="ml-1 rounded-full bg-amber-950/15 px-4 py-1">{h.shop}</span>
-          </Link>
+          <TvTicketLink tickets={user?.tickets ?? 0} />
         </div>
       </header>
 
-      <nav className="flex flex-wrap gap-4" aria-label={h.lists}>
-        {tabs.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            data-focusable
-            aria-pressed={x.id === tab.id}
-            onClick={() => show(x.id, 1)}
-            className={cn(
-              "h-16 rounded-full px-8 text-2xl font-bold transition",
-              x.id === tab.id ? "bg-primary text-white" : "bg-white/10 text-white/80",
-            )}
-          >
-            {x.label}
-          </button>
-        ))}
-      </nav>
+      <TvTabs tabs={tabs} activeId={tab.id} label={h.lists} onSelect={(id) => show(id, 1)} />
 
       <div className="flex min-h-0 flex-1 gap-6">
-        <PageTile direction="previous" disabled={page <= 1} onClick={() => show(tab.id, page - 1)} />
-        <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-6">
+        <TvPageTile direction="previous" disabled={page <= 1} onClick={() => show(tab.id, page - 1)} />
+        <TvTileGrid count={visible.length}>
           {visible.map((game) => (
-            <TvGameCard key={game.id} game={game} favorite={isFavorite(game.id)} />
+            <li key={game.id} className="min-h-0">
+              <TvGameCard game={game} favorite={isFavorite(game.id)} />
+            </li>
           ))}
-        </div>
-        <PageTile direction="next" disabled={page >= pageCount} onClick={() => show(tab.id, page + 1)} />
+        </TvTileGrid>
+        <TvPageTile direction="next" disabled={page >= pageCount} onClick={() => show(tab.id, page + 1)} />
       </div>
 
-      <p className="text-center text-2xl text-white/50">
+      <p className="text-center text-2xl text-white/70">
         {h.page(tab.label, page, pageCount)}
       </p>
     </div>
-  );
-}
-
-function PageTile({
-  direction,
-  disabled,
-  onClick,
-}: {
-  direction: "previous" | "next";
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
-  const r = useI18n().t.profile.rewards;
-  return (
-    <button
-      type="button"
-      data-focusable
-      data-dwell-repeat
-      disabled={disabled}
-      onClick={onClick}
-      aria-label={direction === "previous" ? r.previousPage : r.nextPage}
-      className="flex w-28 shrink-0 items-center justify-center rounded-3xl bg-white/10 text-white transition disabled:opacity-20"
-    >
-      <Icon className="h-16 w-16" />
-    </button>
   );
 }
 

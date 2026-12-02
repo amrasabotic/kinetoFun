@@ -7,14 +7,15 @@
 // how the TV is simulated during development.
 
 import { Suspense, useEffect } from "react";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LoaderCircle, RefreshCw, WifiOff } from "lucide-react";
+import { LoaderCircle, RefreshCw, TriangleAlert, WifiOff } from "lucide-react";
 import { useTvSession } from "@/features/tv/useTvSession";
 import { PairingQr } from "@/components/tv/PairingQr";
-import { Button } from "@/components/ui/Button";
+import { TvButton } from "@/components/tv/TvButton";
+import { TvLogo } from "@/components/tv/TvLogo";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
 import { useI18n } from "@/features/i18n/I18nProvider";
+import { cn } from "@/lib/utils";
 
 function formatCountdown(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -49,30 +50,56 @@ function TvSetup() {
   const w = t.tv.welcome;
 
   return (
-    <div className="flex flex-col items-center gap-8 text-center">
+    <div className="flex flex-col items-center gap-7 text-center">
       <LanguagePicker variant="tv" tone="dark" className="fixed right-10 top-10 z-20 [&_button]:min-w-0 [&_button]:px-8 [&_button]:py-4 [&_button]:text-2xl" />
-      <header className="flex flex-col items-center gap-4">
-        <Image src="/logo.png" alt="KinetoFun" width={220} height={64} priority />
-        <h1 className="text-6xl font-black tracking-tight sm:text-7xl">
-          {w.title}
-        </h1>
-        <p className="max-w-3xl text-3xl font-medium text-white/70">
-          {w.scan}
-        </p>
+
+      {/* Network trouble is a state, not a broken screen: the QR stays up and
+          the hook keeps retrying behind this bar. It sits in the top corner,
+          because a TV cannot scroll to anything pushed below the fold. */}
+      {(error || reconnecting) && (
+        <div
+          className={cn(
+            "fixed left-10 top-10 z-20 flex max-w-[44rem] items-center gap-5 rounded-3xl border-2 bg-card py-3 pl-7 pr-3 text-left text-2xl shadow-[0_16px_36px_-16px_rgba(0,0,0,0.9)]",
+            error ? "border-destructive/45" : "border-accent/35",
+          )}
+          role={error ? "alert" : "status"}
+        >
+          {error ? (
+            <>
+              <TriangleAlert className="h-8 w-8 shrink-0 text-destructive" />
+              <span className="min-w-0 flex-1 text-white/90">{serverText(error)}</span>
+              <TvButton onClick={regenerate}>
+                <RefreshCw className="h-6 w-6" />
+                {t.common.actions.retry}
+              </TvButton>
+            </>
+          ) : (
+            <>
+              <WifiOff className="h-8 w-8 shrink-0 text-accent" />
+              <span className="py-3 pr-4 text-accent">{w.reconnecting}</span>
+            </>
+          )}
+        </div>
+      )}
+
+      <header className="flex flex-col items-center gap-5">
+        <TvLogo />
+        <h1 className="font-display text-7xl leading-[1.05]">{w.title}</h1>
+        <p className="max-w-3xl text-3xl text-white/75">{w.scan}</p>
       </header>
 
       {session && !isPaired ? (
         <div className="flex flex-col items-center gap-5">
           <PairingQr value={session.joinUrl} size={360} />
 
-          <div className="flex flex-col items-center gap-3">
-            <p className="text-xl uppercase tracking-[0.35em] text-white/50">{w.code}</p>
-            <p className="font-mono text-6xl font-black tracking-[0.2em] text-accent">
+          <div className="flex items-baseline gap-5">
+            <p className="text-2xl text-white/70">{w.code}</p>
+            <p className="font-mono text-6xl font-bold tracking-[0.2em] text-accent">
               {session.pairingCode}
             </p>
           </div>
 
-          <p className="text-xl text-white/50" aria-live="polite">
+          <p className="text-2xl text-white/70" aria-live="polite">
             {secondsLeft > 0
               ? w.expires(formatCountdown(secondsLeft))
               : w.generating}
@@ -80,35 +107,13 @@ function TvSetup() {
         </div>
       ) : (
         <div
-          className="flex h-[360px] w-[360px] flex-col items-center justify-center gap-6 rounded-[2rem] border border-white/10 bg-white/[0.04] backdrop-blur-2xl"
+          className="flex h-[360px] w-[360px] flex-col items-center justify-center gap-6 rounded-[2rem] border-2 border-white/10 bg-card"
           role="status"
         >
           <LoaderCircle className="h-16 w-16 animate-spin text-primary" />
-          <p className="text-2xl text-white/60">
+          <p className="text-2xl text-white/75">
             {isPaired ? w.connecting : w.preparing}
           </p>
-        </div>
-      )}
-
-      {/* Network trouble is a state, not a broken screen: the QR stays up and
-          the hook keeps retrying behind this banner. */}
-      {reconnecting && (
-        <div
-          className="flex items-center gap-4 rounded-2xl border border-accent/30 bg-accent/10 px-8 py-5 text-2xl text-accent"
-          role="status"
-        >
-          <WifiOff className="h-7 w-7 shrink-0" />
-          <span>{w.reconnecting}</span>
-        </div>
-      )}
-
-      {error && (
-        <div className="flex flex-col items-center gap-6" role="alert">
-          <p className="max-w-2xl text-2xl text-destructive">{serverText(error)}</p>
-          <Button size="lg" onClick={regenerate} className="h-16 px-10 text-2xl!">
-            <RefreshCw className="h-6 w-6" />
-            {t.common.actions.retry}
-          </Button>
         </div>
       )}
     </div>

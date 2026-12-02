@@ -6,9 +6,13 @@ import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, LoaderCircle, Lock, Ticket } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { ArrowLeft, Check, Gift, LoaderCircle, Lock, PartyPopper, Ticket } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { MysteryGift } from "@/components/tv/MysteryGift";
+import { TvButton } from "@/components/tv/TvButton";
+import { TvPageTile, TvTileGrid, TV_PAGE_SIZE } from "@/components/tv/TvPaging";
+import { TvTabs, type TvTab } from "@/components/tv/TvTabs";
+import { TvTicketBalance } from "@/components/tv/TvTickets";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/features/auth/session-context";
 import { useHandInput } from "@/features/hand-input/HandInputProvider";
@@ -26,7 +30,6 @@ import {
 } from "@/lib/rewards/shop";
 import type { User } from "@/types";
 
-const PAGE_SIZE = 8;
 /** Spending needs a longer hold than an ordinary button, so a passing hand cannot buy. */
 const BUY_HOLD_MS = 1500;
 /** The box shakes at least this long, so opening it feels like an event. */
@@ -35,11 +38,19 @@ const BOX_SHAKE_MS = 1600;
 type TabId = "box" | "worlds" | ShopItemKind;
 
 const TABS: TabId[] = ["box", "worlds", "avatar", "frame", "banner"];
+const TAB_ICONS: Partial<Record<TabId, TvTab["icon"]>> = { box: Gift, worlds: Lock };
 
 const RARITY_STYLE: Record<Rarity, string> = {
   common: "bg-white/15 text-white",
-  rare: "bg-sky-400/25 text-sky-200",
-  epic: "bg-fuchsia-400/25 text-fuchsia-200",
+  rare: "bg-primary/25 text-primary",
+  epic: "bg-epic/25 text-epic",
+};
+
+/** The glow behind a reward, in the colour of its rarity. */
+const RARITY_GLOW: Record<Rarity, string> = {
+  common: "rgba(255,255,255,0.14)",
+  rare: "rgba(26,172,224,0.32)",
+  epic: "rgba(156,143,255,0.38)",
 };
 
 interface Celebration {
@@ -71,11 +82,13 @@ function TvShop() {
     if (celebration) rearm();
   }, [celebration, rearm]);
 
-  if (!signedIn || loading || !user) {
+  // The hook reports "not loading" until its first request starts, so no shop
+  // and no error yet still means loading.
+  if (!signedIn || loading || !user || (!shop && !error)) {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-8" role="status">
         <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-white/60">{s.opening}</p>
+        <p className="text-3xl text-white/75">{s.opening}</p>
       </div>
     );
   }
@@ -83,10 +96,10 @@ function TvShop() {
   if (error || !shop) {
     return (
       <div className="flex h-[70vh] flex-col items-center justify-center gap-10">
-        <p className="text-4xl font-bold text-white/70">{serverText(error ?? "The shop is unavailable right now.")}</p>
-        <Button size="lg" onClick={() => router.push(tvHomeHref())} className="h-20 px-14 text-3xl!">
+        <p className="text-4xl font-bold text-white/80">{serverText(error ?? "The shop is unavailable right now.")}</p>
+        <TvButton size="lg" onClick={() => router.push(tvHomeHref())}>
           {t.games.backToGames}
-        </Button>
+        </TvButton>
       </div>
     );
   }
@@ -142,39 +155,20 @@ function TvShop() {
   return (
     <div className="flex h-[calc(100vh_-_var(--spacing)*24)] flex-col gap-7">
       <header className="flex items-center gap-8">
-        <Button
-          variant="secondary"
-          size="lg"
-          onClick={() => router.push(tvHomeHref())}
-          className="h-16 px-8 text-2xl! text-white!"
-        >
+        <TvButton variant="secondary" onClick={() => router.push(tvHomeHref())}>
           <ArrowLeft className="h-7 w-7" />
           {t.common.actions.back}
-        </Button>
-        <h1 className="flex-1 text-5xl font-black tracking-tight">{t.common.nav.shop}</h1>
-        <p className="flex items-center gap-3 rounded-full bg-amber-400 px-7 py-3 text-3xl font-black tabular-nums text-amber-950">
-          <Ticket className="h-8 w-8" />
-          {fmt.number(shop.balance)}
-        </p>
+        </TvButton>
+        <h1 className="flex-1 font-display text-6xl leading-none">{t.common.nav.shop}</h1>
+        <TvTicketBalance tickets={shop.balance} />
       </header>
 
-      <nav className="flex flex-wrap gap-4" aria-label={s.sections}>
-        {TABS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            data-focusable
-            aria-pressed={id === tabId}
-            onClick={() => show(id, 1)}
-            className={cn(
-              "h-16 rounded-full px-8 text-2xl font-bold transition",
-              id === tabId ? "bg-primary text-white" : "bg-white/10 text-white/80",
-            )}
-          >
-            {s.tabs[id]}
-          </button>
-        ))}
-      </nav>
+      <TvTabs
+        tabs={TABS.map((id) => ({ id, label: s.tabs[id], icon: TAB_ICONS[id] }))}
+        activeId={tabId}
+        label={s.sections}
+        onSelect={(id) => show(id as TabId, 1)}
+      />
 
       {tabId === "box" ? (
         <MysteryBox
@@ -249,22 +243,23 @@ function MysteryBox({
     .join(" · ");
 
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center gap-20 rounded-3xl bg-gradient-to-br from-fuchsia-600/25 via-violet-600/20 to-sky-600/20 px-16">
-      <span aria-hidden className={cn("text-[14rem] leading-none", shaking && "kf-box-shake")}>
-        🎁
-      </span>
+    <div className="flex min-h-0 flex-1 items-center justify-center gap-20 rounded-3xl border-2 border-white/[0.06] bg-card bg-[radial-gradient(45%_75%_at_28%_55%,rgba(26,172,224,0.16),transparent_72%)] px-16">
+      <MysteryGift shaking={shaking} className="h-[18rem] w-[18rem]" />
       <div className="flex max-w-2xl flex-col gap-6">
-        <h2 className="text-6xl font-black">{t.shop.mysteryBox}</h2>
-        <p className="text-3xl text-white/75">{t.shop.mysteryBoxHint}</p>
+        <h2 className="font-display text-6xl leading-none">{t.shop.mysteryBox}</h2>
+        <p className="text-3xl text-white/80">{t.shop.mysteryBoxHint}</p>
         {remaining === 0 ? (
-          <p className="text-4xl font-bold text-emerald-300">{t.shop.ownEverything} 🎉</p>
+          <p className="flex items-center gap-4 text-4xl font-bold text-success">
+            <PartyPopper className="h-10 w-10 shrink-0" aria-hidden />
+            {t.shop.ownEverything}
+          </p>
         ) : (
           <>
-            <p className="text-2xl text-white/55">{t.shop.chances(chances)}</p>
+            <p className="text-2xl text-white/70">{t.shop.chances(chances)}</p>
             <BuyButton price={price} balance={balance} busy={busy} label={t.tv.shop.openBox} onBuy={onOpen} />
           </>
         )}
-        {notice && <p className="text-2xl font-bold text-rose-300">{notice}</p>}
+        {notice && <p className="text-2xl font-bold text-destructive">{notice}</p>}
       </div>
     </div>
   );
@@ -306,9 +301,9 @@ function ItemShelf({
     null,
     ...SHOP_ITEMS.filter((i) => i.kind === kind && (!i.retired || owned.has(i.id))),
   ];
-  const pageCount = Math.ceil(entries.length / PAGE_SIZE);
+  const pageCount = Math.ceil(entries.length / TV_PAGE_SIZE);
   const current = Math.min(Math.max(page, 1), pageCount);
-  const visible = entries.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const visible = entries.slice((current - 1) * TV_PAGE_SIZE, current * TV_PAGE_SIZE);
   const { t, fmt } = useI18n();
   const name = (item: ShopItem | null) => (item ? fmt.item(item) : t.rewards.slots[kind].defaultLabel);
 
@@ -319,38 +314,32 @@ function ItemShelf({
 
   return (
     <div className="flex min-h-0 flex-1 gap-8">
-      <aside className="flex w-[30%] shrink-0 flex-col items-center gap-5 rounded-3xl bg-white/5 p-8 text-center">
+      <aside className="flex w-[30%] shrink-0 flex-col items-center gap-5 rounded-3xl bg-card p-8 text-center">
         <LookPreview user={user} kind={kind} item={selected} size="big" />
-        <p className="text-4xl font-black">{name(selected)}</p>
+        <p className="font-display text-5xl leading-none">{name(selected)}</p>
         {selected && (
-          <span className={cn("rounded-full px-5 py-1.5 text-xl font-bold", RARITY_STYLE[selected.rarity])}>
+          <span className={cn("rounded-full px-5 py-1.5 text-2xl font-bold", RARITY_STYLE[selected.rarity])}>
             {t.rewards.rarity[selected.rarity]}
           </span>
         )}
         <div className="mt-auto flex w-full flex-col items-center gap-4">
           {inUse ? (
-            <p className="flex items-center gap-3 text-3xl font-bold text-emerald-300">
+            <p className="flex items-center gap-3 text-3xl font-bold text-success">
               <Check className="h-9 w-9" /> {t.tv.shop.usingThis}
             </p>
           ) : isOwned ? (
-            <button
-              type="button"
-              data-focusable
-              disabled={busy}
-              onClick={() => onEquip(selected?.id ?? null)}
-              className="h-20 w-full rounded-full bg-primary text-3xl font-black text-white disabled:opacity-50"
-            >
+            <TvButton size="lg" disabled={busy} onClick={() => onEquip(selected?.id ?? null)} className="w-full">
               {t.tv.shop.useThis}
-            </button>
+            </TvButton>
           ) : (
             <BuyButton price={selected!.price} balance={balance} busy={busy} label={t.shop.buy} onBuy={() => onBuy(selected!)} />
           )}
-          {notice && <p className="text-2xl font-bold text-rose-300">{notice}</p>}
+          {notice && <p className="text-2xl font-bold text-destructive">{notice}</p>}
         </div>
       </aside>
 
-      <PageTile direction="previous" disabled={current <= 1} onClick={() => onPage(current - 1)} />
-      <ul className="grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-6">
+      <TvPageTile narrow direction="previous" disabled={current <= 1} onClick={() => onPage(current - 1)} />
+      <TvTileGrid count={visible.length}>
         {visible.map((item) => {
           const id = item?.id ?? null;
           return (
@@ -361,8 +350,8 @@ function ItemShelf({
                 aria-pressed={id === selectedId}
                 onClick={() => onPick(id)}
                 className={cn(
-                  "flex h-full w-full flex-col items-center justify-center gap-3 rounded-3xl bg-white/5 p-4 transition",
-                  id === selectedId && "bg-white/15 ring-4 ring-primary",
+                  "flex h-full w-full flex-col items-center justify-center gap-3 rounded-3xl p-4 transition",
+                  id === selectedId ? "bg-secondary ring-4 ring-primary" : "bg-card",
                 )}
               >
                 <LookPreview user={user} kind={kind} item={item} size="tile" />
@@ -372,19 +361,19 @@ function ItemShelf({
             </li>
           );
         })}
-      </ul>
-      <PageTile direction="next" disabled={current >= pageCount} onClick={() => onPage(current + 1)} />
+      </TvTileGrid>
+      <TvPageTile narrow direction="next" disabled={current >= pageCount} onClick={() => onPage(current + 1)} />
     </div>
   );
 }
 
 function TileStatus({ item, owned, equipped }: { item: ShopItem | null; owned: Set<string>; equipped: string | null }) {
   const s = useI18n().t.tv.shop;
-  if ((item?.id ?? null) === equipped) return <span className="text-xl font-bold text-emerald-300">{s.inUse}</span>;
-  if (!item || owned.has(item.id)) return <span className="text-xl text-white/60">{s.owned}</span>;
+  if ((item?.id ?? null) === equipped) return <span className="text-2xl font-bold text-success">{s.inUse}</span>;
+  if (!item || owned.has(item.id)) return <span className="text-2xl text-white/70">{s.owned}</span>;
   return (
-    <span className="flex items-center gap-2 text-xl font-bold text-amber-300">
-      <Ticket className="h-5 w-5" /> {item.price}
+    <span className="flex items-center gap-2 text-2xl font-bold text-ticket">
+      <Ticket className="h-6 w-6" /> {item.price}
     </span>
   );
 }
@@ -426,45 +415,45 @@ function LookPreview({
 function Worlds({ worlds, page, onPage }: { worlds: SecretWorld[]; page: number; onPage: (page: number) => void }) {
   const { t } = useI18n();
   if (worlds.length === 0) {
-    return <p className="py-32 text-center text-4xl font-bold text-white/60">{t.tv.shop.noWorlds}</p>;
+    return <p className="py-32 text-center text-4xl font-bold text-white/75">{t.tv.shop.noWorlds}</p>;
   }
-  const pageCount = Math.ceil(worlds.length / PAGE_SIZE);
+  const pageCount = Math.ceil(worlds.length / TV_PAGE_SIZE);
   const current = Math.min(Math.max(page, 1), pageCount);
-  const visible = worlds.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const visible = worlds.slice((current - 1) * TV_PAGE_SIZE, current * TV_PAGE_SIZE);
 
   // The game page already unlocks a world and starts it, so a world opens there.
   return (
     <div className="flex min-h-0 flex-1 gap-6">
-      <PageTile direction="previous" disabled={current <= 1} onClick={() => onPage(current - 1)} />
-      <ul className="grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-6">
+      <TvPageTile direction="previous" disabled={current <= 1} onClick={() => onPage(current - 1)} />
+      <TvTileGrid count={visible.length}>
         {visible.map((w) => (
           <li key={w.gameId} className="min-h-0">
             <Link
               href={`/tvsetup/games/${w.gameId}`}
               data-focusable
-              className="relative flex h-full overflow-hidden rounded-3xl bg-white/5"
+              className="relative flex h-full overflow-hidden rounded-3xl bg-card shadow-[0_16px_32px_-18px_rgba(0,0,0,0.9)]"
             >
               {w.coverImage ? (
-                <Image src={w.coverImage} alt="" fill sizes="25vw" className="object-cover" />
+                <Image src={w.coverImage} alt="" fill sizes="25vw" className="object-cover" loading="eager" />
               ) : (
                 <div className={`absolute inset-0 bg-gradient-to-br ${w.cover}`} />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
               <div className="relative mt-auto flex w-full items-end justify-between gap-3 p-6">
-                <p className="text-3xl font-black leading-tight text-white drop-shadow">{w.title}</p>
+                <p className="font-display text-4xl leading-[1.1] text-white drop-shadow">{w.title}</p>
                 {w.unlocked ? (
-                  <span className="rounded-full bg-emerald-400 px-4 py-1.5 text-xl font-black text-emerald-950">{t.shop.play}</span>
+                  <span className="rounded-full bg-success px-5 py-1.5 text-2xl font-extrabold text-success-foreground">{t.shop.play}</span>
                 ) : (
-                  <span className="flex shrink-0 items-center gap-2 rounded-full bg-amber-400 px-4 py-1.5 text-xl font-black text-amber-950">
-                    <Lock className="h-5 w-5" /> {w.unlockCost}
+                  <span className="flex shrink-0 items-center gap-2 rounded-full bg-ticket px-5 py-1.5 text-2xl font-extrabold text-ticket-foreground">
+                    <Lock className="h-6 w-6" /> {w.unlockCost}
                   </span>
                 )}
               </div>
             </Link>
           </li>
         ))}
-      </ul>
-      <PageTile direction="next" disabled={current >= pageCount} onClick={() => onPage(current + 1)} />
+      </TvTileGrid>
+      <TvPageTile direction="next" disabled={current >= pageCount} onClick={() => onPage(current + 1)} />
     </div>
   );
 }
@@ -487,7 +476,7 @@ function BuyButton({
   const s = useI18n().t.tv.shop;
   if (balance < price) {
     return (
-      <p className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-white/10 text-2xl font-bold text-white/60">
+      <p className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-white/[0.08] text-2xl font-bold text-white/75">
         {s.needMore(price - balance)} <Ticket className="h-7 w-7" />
       </p>
     );
@@ -499,10 +488,10 @@ function BuyButton({
       data-dwell-ms={BUY_HOLD_MS}
       disabled={busy}
       onClick={onBuy}
-      className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-amber-400 px-10 text-3xl font-black text-amber-950 disabled:opacity-50"
+      className="flex h-20 w-full items-center justify-center gap-3 rounded-full bg-ticket px-10 text-3xl font-extrabold text-ticket-foreground shadow-[0_12px_28px_-12px_rgba(249,178,51,0.6)] disabled:opacity-50"
     >
       {busy ? <LoaderCircle className="h-8 w-8 animate-spin" /> : <Ticket className="h-8 w-8" />}
-      {label} · {price}
+      {label} · <span className="font-display tabular-nums">{price}</span>
     </button>
   );
 }
@@ -518,54 +507,27 @@ function CelebrationOverlay({
 }) {
   const item = celebration.item;
   const { t, fmt } = useI18n();
+  const glow = item ? RARITY_GLOW[item.rarity] : RARITY_GLOW.common;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-[#050a1a]/95">
-      <p className="text-5xl font-black text-amber-300">{celebration.title}</p>
+    <div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-background"
+      style={{ backgroundImage: `radial-gradient(38% 48% at 50% 46%, ${glow}, transparent 72%)` }}
+    >
+      <p className="font-display text-6xl leading-none text-accent">{celebration.title}</p>
       {item && (
         <div className="flex w-[34rem] flex-col items-center gap-6" style={{ animation: "kf-reward-pop 500ms ease-out both" }}>
           <LookPreview user={user} kind={item.kind} item={item} size="big" />
-          <p className="text-6xl font-black">{fmt.item(item)}</p>
+          <p className="font-display text-7xl leading-none">{fmt.item(item)}</p>
           <span className={cn("rounded-full px-6 py-2 text-2xl font-bold", RARITY_STYLE[item.rarity])}>
             {t.tv.shop.kindLabel(t.rewards.rarity[item.rarity], item.kind)}
           </span>
-          <p className="text-2xl text-white/60">{t.tv.shop.onProfile}</p>
+          <p className="text-2xl text-white/75">{t.tv.shop.onProfile}</p>
         </div>
       )}
-      <button
-        type="button"
-        data-focusable
-        onClick={onClose}
-        className="h-20 rounded-full bg-primary px-20 text-3xl font-black text-white"
-      >
+      <TvButton size="lg" onClick={onClose} className="min-w-[22rem]">
         {t.tv.shop.great}
-      </button>
+      </TvButton>
     </div>
-  );
-}
-
-function PageTile({
-  direction,
-  disabled,
-  onClick,
-}: {
-  direction: "previous" | "next";
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
-  const r = useI18n().t.profile.rewards;
-  return (
-    <button
-      type="button"
-      data-focusable
-      data-dwell-repeat
-      disabled={disabled}
-      onClick={onClick}
-      aria-label={direction === "previous" ? r.previousPage : r.nextPage}
-      className="flex w-24 shrink-0 items-center justify-center rounded-3xl bg-white/10 text-white transition disabled:opacity-20"
-    >
-      <Icon className="h-14 w-14" />
-    </button>
   );
 }
 
