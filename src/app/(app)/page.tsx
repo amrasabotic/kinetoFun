@@ -364,6 +364,7 @@ function FeatureRow({ feature, reverse, children }: { feature: Feature; reverse?
 /** Real games rendered as explorable "worlds" — keeps the live useGames() feature. */
 function WorldCard({ game }: { game: Game }) {
   const { fmt } = useI18n();
+  const image = game.coverImage || game.thumbnail;
   return (
     <Link
       href={`/games/${game.id}`}
@@ -371,8 +372,8 @@ function WorldCard({ game }: { game: Game }) {
       className="group relative flex flex-col overflow-hidden rounded-3xl border-2 border-white bg-white shadow-[0_12px_32px_rgba(47,128,255,0.16)] transition-transform duration-300 hover:-translate-y-1.5 focus:outline-none"
     >
       <div className="relative aspect-[4/3] overflow-hidden">
-        {game.coverImage ? (
-          <Image src={game.coverImage} alt={game.title} fill className="object-cover transition-transform duration-300 group-hover:scale-105" sizes="(max-width:768px) 50vw, 220px" />
+        {image ? (
+          <Image src={image} alt={game.title} fill className="object-cover transition-transform duration-300 group-hover:scale-105" sizes="(max-width:768px) 50vw, 220px" />
         ) : (
           <div className={cn("absolute inset-0 bg-gradient-to-br", game.cover)} />
         )}

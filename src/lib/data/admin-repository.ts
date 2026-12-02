@@ -208,9 +208,10 @@ export async function getAnalytics(): Promise<AdminAnalytics> {
       category: string;
       cover: string | null;
       cover_image: string | null;
+      thumbnail: string | null;
       play_count: number | null;
     }>(
-      `SELECT id, title, category, cover, cover_image, play_count
+      `SELECT id, title, category, cover, cover_image, thumbnail, play_count
        FROM public.games
        ORDER BY play_count DESC
        LIMIT 5`,
@@ -228,7 +229,7 @@ export async function getAnalytics(): Promise<AdminAnalytics> {
       title: g.title,
       playCount: g.play_count ?? 0,
       category: g.category,
-      coverImage: g.cover_image ?? undefined,
+      coverImage: g.cover_image || g.thumbnail || undefined,
       cover: g.cover ?? undefined,
     }));
 
