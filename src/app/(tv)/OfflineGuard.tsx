@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/features/i18n/I18nProvider";
+import { TvLogo } from "@/components/tv/TvLogo";
 
 const PROBE_MS = 2000;
 
@@ -57,11 +58,10 @@ export function OfflineGuard() {
   if (!offline) return null;
 
   return (
-    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-12 bg-white text-[#6d28d9]">
-      {/* eslint-disable-next-line @next/next/no-img-element -- next/image would need the network to optimise it */}
-      <img src="/logo.png" alt="KinetoFun" className="w-[360px] max-w-[40vw]" />
-      <div className="h-16 w-16 animate-spin rounded-full border-[7px] border-[#ede9fe] border-t-[#7c3aed]" />
-      <p className="text-3xl font-bold opacity-80">{t.tv.offline}</p>
+    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-12 bg-[linear-gradient(170deg,#dff0ff_0%,#f1f8ff_45%,#fff6e6_100%)]">
+      <TvLogo plain />
+      <div className="h-16 w-16 animate-spin rounded-full border-[7px] border-border border-t-ring" />
+      <p className="text-4xl font-bold">{t.tv.offline}</p>
     </div>
   );
 }

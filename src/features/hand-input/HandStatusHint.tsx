@@ -5,7 +5,7 @@ import type { TrackerStatus } from "./tracker";
 import { useI18n } from "@/features/i18n/I18nProvider";
 
 /**
- * One line at the top of the screen telling the player what hand control is
+ * One line at the bottom of the screen telling the player what hand control is
  * doing. Nothing shows while a hand is being tracked, and on screens with
  * nothing to select (the pairing QR code) only a camera problem is shown, so
  * the hint never sits over information the player needs. A camera that was
@@ -44,7 +44,7 @@ export function HandStatusHint({
     delay = "1s";
   } else if (status === "ready") {
     if (handVisible) return null;
-    icon = <Hand className="h-7 w-7 text-accent" />;
+    icon = <Hand className="h-7 w-7 text-primary" />;
     text = h.raise;
     delay = "2s";
   } else {
@@ -57,10 +57,10 @@ export function HandStatusHint({
     <div
       key={`${status}-${handVisible}`}
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-8 z-[999] flex justify-center px-6"
+      className="pointer-events-none fixed inset-x-0 bottom-8 z-[999] flex justify-center px-6"
     >
       <div
-        className="flex items-center gap-4 rounded-full border border-white/15 bg-black/60 px-8 py-4 text-2xl font-semibold text-white/90 backdrop-blur-xl"
+        className="flex items-center gap-4 rounded-full border-2 border-border bg-card px-8 py-4 text-2xl font-bold text-foreground shadow-[0_16px_36px_-14px_rgba(26,46,116,0.5)]"
         style={{ animation: `kf-hint-in 0.5s ease ${delay} both` }}
       >
         {icon}

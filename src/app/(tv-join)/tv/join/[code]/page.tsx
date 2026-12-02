@@ -11,7 +11,6 @@
 // The phone does not need to stay open afterwards — the TV polls for itself.
 
 import { Suspense, useCallback, useEffect, useState } from "react";
-import Image from "next/image";
 import { useParams } from "next/navigation";
 import { CircleCheckBig, LoaderCircle, Tv, TriangleAlert } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -19,6 +18,7 @@ import { useSession } from "@/features/auth/session-context";
 import type { TvSessionView } from "@/lib/tv/pairing";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
+import { TvLogo } from "@/components/tv/TvLogo";
 
 type Phase =
   | "checking"
@@ -30,10 +30,10 @@ type Phase =
   | "error";
 
 
-/** Shared card chrome, matching the existing auth screens. */
+/** One solid surface for every state of the page. */
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-3xl border border-white/[0.08] bg-white/[0.04] p-7 shadow-2xl backdrop-blur-2xl">
+    <div className="rounded-3xl bg-card p-7 shadow-[0_24px_50px_-24px_rgba(26,46,116,0.45)]">
       {children}
     </div>
   );
@@ -122,7 +122,7 @@ function JoinContent() {
       <Card>
         <div className="flex flex-col items-center gap-4 py-8" role="status">
           <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-white/60">{j.checking}</p>
+          <p className="text-muted-foreground">{j.checking}</p>
         </div>
       </Card>
     );
@@ -133,9 +133,9 @@ function JoinContent() {
       <Card>
         <div className="flex flex-col items-center gap-4 text-center">
           <CircleCheckBig className="h-14 w-14 text-primary" />
-          <h1 className="text-2xl font-black tracking-tight">{j.connected}</h1>
-          <p className="text-white/70">{j.continueOnTv}</p>
-          <p className="pt-2 text-sm text-white/40">
+          <h1 className="font-display text-3xl">{j.connected}</h1>
+          <p className="text-muted-foreground">{j.continueOnTv}</p>
+          <p className="pt-2 text-muted-foreground">
             {j.safeToClose}
           </p>
         </div>
@@ -147,9 +147,9 @@ function JoinContent() {
     return (
       <Card>
         <div className="flex flex-col items-center gap-4 text-center" role="alert">
-          <TriangleAlert className="h-12 w-12 text-accent" />
-          <h1 className="text-xl font-black tracking-tight">{j.expiredTitle}</h1>
-          <p className="text-white/70">{j.expired}</p>
+          <TriangleAlert className="h-12 w-12 text-ticket-text" />
+          <h1 className="font-display text-2xl">{j.expiredTitle}</h1>
+          <p className="text-muted-foreground">{j.expired}</p>
         </div>
       </Card>
     );
@@ -159,9 +159,9 @@ function JoinContent() {
     return (
       <Card>
         <div className="flex flex-col items-center gap-4 text-center" role="alert">
-          <Tv className="h-12 w-12 text-accent" />
-          <h1 className="text-xl font-black tracking-tight">{j.takenTitle}</h1>
-          <p className="text-white/70">
+          <Tv className="h-12 w-12 text-ticket-text" />
+          <h1 className="font-display text-2xl">{j.takenTitle}</h1>
+          <p className="text-muted-foreground">
             {j.taken}
           </p>
         </div>
@@ -171,22 +171,21 @@ function JoinContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
-        <LanguagePicker tone="dark" />
-      </div>
+      {/* In the screen corner, where the site's own sign-in pages put it. */}
+      <LanguagePicker tone="light" className="fixed right-4 top-4 z-20 [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:text-sm" />
       <header className="flex flex-col items-center gap-4 text-center">
-        <Image src="/logo.png" alt="KinetoFun" width={150} height={44} priority />
-        <h1 className="text-2xl font-black tracking-tight">{j.title}</h1>
-        <p className="text-white/70">{j.subtitle}</p>
-        <p className="font-mono text-lg tracking-[0.3em] text-accent">{code}</p>
+        <TvLogo size="phone" />
+        <h1 className="font-display text-3xl">{j.title}</h1>
+        <p className="text-muted-foreground">{j.subtitle}</p>
+        <p className="font-mono text-xl font-bold tracking-[0.3em] text-foreground">{code}</p>
       </header>
 
       <Card>
         {isAuthenticated ? (
           <div className="space-y-5">
-            <p className="text-center text-white/70">
+            <p className="text-center text-muted-foreground">
               {j.connectBefore}{" "}
-              <span className="font-semibold text-white">
+              <span className="font-bold text-foreground">
                 {user?.displayName ?? j.yourAccount}
               </span>{" "}
               {j.connectAfter}
@@ -203,14 +202,14 @@ function JoinContent() {
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-center text-white/70">
+            <p className="text-center text-muted-foreground">
               {j.signInPrompt}
             </p>
             <ButtonLink href={`/login${nextParam}`} fullWidth size="lg">
               {t.common.nav.logIn}
             </ButtonLink>
-            <p className="text-center text-sm text-white/50">{j.noAccount}</p>
-            <ButtonLink href={`/signup${nextParam}`} fullWidth size="lg" variant="secondary">
+            <p className="text-center text-sm text-muted-foreground">{j.noAccount}</p>
+            <ButtonLink href={`/signup${nextParam}`} fullWidth size="lg" variant="secondary" className="bg-secondary! backdrop-blur-none!">
               {t.auth.signup.submit}
             </ButtonLink>
           </div>
@@ -219,14 +218,14 @@ function JoinContent() {
         {message && (
           <p
             role="alert"
-            className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="mt-5 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive"
           >
             {message}
           </p>
         )}
       </Card>
 
-      <p className="text-center text-xs text-white/35">
+      <p className="text-center text-sm text-muted-foreground">
         {j.footer}
       </p>
     </div>

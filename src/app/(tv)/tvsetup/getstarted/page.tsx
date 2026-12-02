@@ -8,10 +8,10 @@
 // home and every existing game / score / session API works.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { LoaderCircle, PartyPopper } from "lucide-react";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Hand, LoaderCircle, PartyPopper } from "lucide-react";
+import { TvButton, TvButtonLink } from "@/components/tv/TvButton";
+import { TvLogo } from "@/components/tv/TvLogo";
 import { useSession } from "@/features/auth/session-context";
 import { useHandInput } from "@/features/hand-input/HandInputProvider";
 import { useI18n } from "@/features/i18n/I18nProvider";
@@ -25,7 +25,7 @@ type Phase = "claiming" | "ready" | "failed";
 export default function TvGetStartedPage() {
   const router = useRouter();
   const { refresh } = useSession();
-  const { t, locale, serverText } = useI18n();
+  const { t, serverText } = useI18n();
   const g = t.tv.getStarted;
 
   const [phase, setPhase] = useState<Phase>("claiming");
@@ -132,7 +132,7 @@ export default function TvGetStartedPage() {
     return (
       <div className="flex flex-col items-center gap-8 text-center" role="status">
         <LoaderCircle className="h-20 w-20 animate-spin text-primary" />
-        <p className="text-3xl text-white/60">{g.claiming}</p>
+        <p className="text-3xl text-muted-foreground">{g.claiming}</p>
       </div>
     );
   }
@@ -140,77 +140,64 @@ export default function TvGetStartedPage() {
   if (phase === "failed") {
     return (
       <div className="flex flex-col items-center gap-10 text-center" role="alert">
-        <h1 className="text-5xl font-black tracking-tight">{t.common.error.title}</h1>
-        <p className="max-w-2xl text-2xl text-white/60">{error}</p>
-        <Button
-          size="lg"
-          onClick={handleDisconnect}
-          disabled={leaving}
-          className="h-20 px-14 text-3xl!"
-        >
+        <h1 className="font-display text-6xl">{t.common.error.title}</h1>
+        <p className="max-w-2xl text-3xl text-muted-foreground">{error}</p>
+        <TvButton size="lg" onClick={handleDisconnect} disabled={leaving}>
           {g.startOver}
-        </Button>
+        </TvButton>
       </div>
     );
   }
 
-  return (
-    <div className="flex flex-col items-center gap-12 text-center">
-      <LanguagePicker variant="tv" tone="dark" className="fixed right-10 top-10 z-20 [&_button]:min-w-0 [&_button]:px-8 [&_button]:py-4 [&_button]:text-2xl" />
-      <Image src="/logo.png" alt="KinetoFun" width={180} height={52} priority />
+  const firstName = (userName ?? g.player).split(" ")[0];
 
-      <div className="flex flex-col items-center gap-6">
-        <PartyPopper className="h-20 w-20 text-accent" />
-        <h1 className="text-6xl font-black tracking-tight sm:text-7xl">
-          {g.welcome((userName ?? g.player).toLocaleUpperCase(locale))}
-        </h1>
-        <p className="text-3xl font-medium text-white/70">{g.ready}</p>
-        <p className="text-2xl text-white/50">{g.hold}</p>
+  return (
+    <div className="flex flex-col items-center gap-[clamp(1.5rem,4.5vh,3rem)] text-center">
+      <LanguagePicker variant="tv" tone="light" className="fixed right-10 top-10 z-20 [&_button]:min-w-0 [&_button]:px-8 [&_button]:py-4 [&_button]:text-2xl" />
+      <TvLogo />
+
+      <div className="flex flex-col items-center gap-5">
+        <PartyPopper className="h-20 w-20 text-destructive" />
+        <h1 className="font-display text-[clamp(3rem,7vh,4.5rem)] leading-[1.05]">{g.welcome(firstName)}</h1>
+        <p className="text-3xl text-muted-foreground">{g.ready}</p>
+        <p className="mt-2 flex items-center gap-4 text-3xl font-bold">
+          <Hand className="h-9 w-9 shrink-0 text-primary" aria-hidden />
+          {g.hold}
+        </p>
       </div>
 
-      <ButtonLink href="/tvsetup/games" size="lg" className="h-24 px-20 text-4xl!">
+      <TvButtonLink href="/tvsetup/games" size="xl">
         {g.getStarted}
-      </ButtonLink>
+      </TvButtonLink>
 
       {/* Two steps, because a hand resting in the wrong place for a second
           would otherwise sign the TV out and send the family back to the QR
-          code. */}
-      {confirmingDisconnect ? (
-        <div className="flex flex-col items-center gap-6" role="alertdialog" aria-label={g.disconnectAria}>
-          <p className="text-2xl text-white/70">
-            {g.disconnectPrompt}
-          </p>
-          <div className="flex items-center gap-6">
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={cancelDisconnect}
-              disabled={leaving}
-              className="h-16 px-10 text-2xl! text-white!"
-            >
-              {g.keep}
-            </Button>
-            <Button
-              variant="danger"
-              size="lg"
-              onClick={handleDisconnect}
-              disabled={leaving}
-              className="h-16 px-10 text-2xl!"
-            >
-              {leaving ? g.disconnecting : g.disconnect}
-            </Button>
+          code. The area keeps the height of the taller step, so opening it
+          never moves the buttons above out from under the hand. */}
+      <div className="flex min-h-[8.5rem] items-start justify-center">
+        {confirmingDisconnect ? (
+          <div className="flex flex-col items-center gap-6" role="alertdialog" aria-label={g.disconnectAria}>
+            <p className="text-2xl text-muted-foreground">{g.disconnectPrompt}</p>
+            <div className="flex items-center gap-6">
+              <TvButton variant="secondary" onClick={cancelDisconnect} disabled={leaving}>
+                {g.keep}
+              </TvButton>
+              <TvButton variant="danger" onClick={handleDisconnect} disabled={leaving}>
+                {leaving ? g.disconnecting : g.disconnect}
+              </TvButton>
+            </div>
           </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          data-focusable
-          onClick={askDisconnect}
-          className="rounded-xl px-8 py-4 text-2xl text-white/40 transition hover:text-white/80"
-        >
-          {g.notYou}
-        </button>
-      )}
+        ) : (
+          <button
+            type="button"
+            data-focusable
+            onClick={askDisconnect}
+            className="h-16 rounded-full border-2 border-foreground/15 bg-card/60 px-10 text-2xl font-bold text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+          >
+            {g.notYou}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

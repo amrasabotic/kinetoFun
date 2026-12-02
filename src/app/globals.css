@@ -166,6 +166,13 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  /* Defined only inside .tv-shell (features/tv/tv-theme.css). */
+  --color-ticket: var(--ticket);
+  --color-ticket-foreground: var(--ticket-foreground);
+  --color-ticket-text: var(--ticket-text);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-epic: var(--epic);
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
@@ -291,7 +298,7 @@ body {
 }
 
 @keyframes kf-hint-in {
-  from { opacity: 0; transform: translateY(-12px); }
+  from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 

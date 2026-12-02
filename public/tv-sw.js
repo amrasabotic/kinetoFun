@@ -29,11 +29,12 @@ self.addEventListener("fetch", (event) => {
 function offlinePage() {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>KinetoFun</title>
 <style>
-html,body{margin:0;height:100%;background:#fff;overflow:hidden;cursor:none}
-body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:48px;font-family:Nunito,"Noto Sans",sans-serif;color:#6d28d9}
+html,body{margin:0;height:100%;background:linear-gradient(170deg,#dff0ff 0%,#f1f8ff 45%,#fff6e6 100%);overflow:hidden;cursor:none}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:48px;font-family:Nunito,"Noto Sans",sans-serif;color:#1a2e74}
 img{width:360px;max-width:40vw}
-.s{width:64px;height:64px;border-radius:50%;border:7px solid #ede9fe;border-top-color:#7c3aed;animation:r .9s linear infinite}
-p{margin:0;font-size:28px;font-weight:700;opacity:.8}
+.s{width:64px;height:64px;border-radius:50%;border:7px solid #d3e2f7;border-top-color:#1aace0;animation:r .9s linear infinite}
+p{margin:0;font-size:36px;font-weight:700}
+@media (prefers-reduced-motion:reduce){.s{animation-duration:2.4s}}
 @keyframes r{to{transform:rotate(360deg)}}
 </style></head><body>
 <img src="${LOGO}" alt="KinetoFun"><div class="s"></div><p>Connecting to Wi-Fi…</p>

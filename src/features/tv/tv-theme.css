@@ -1,0 +1,126 @@
+/* Colour tokens for the TV screens and the phone join page, scoped to their
+   layouts so the rest of the site is untouched. A light, sky-coloured world
+   in the brand palette. Filled controls use a deeper blue than the brand sky
+   blue: white text on the brand blue falls below a readable contrast, and
+   these labels are read from across a room. The light accent yellow is a
+   fill only; it is unreadable as text on a light page. */
+.tv-shell {
+  --background: #eef6ff;
+  --foreground: #1a2e74;
+  --card: #ffffff;
+  --card-foreground: #1a2e74;
+  --popover: #ffffff;
+  --popover-foreground: #1a2e74;
+  --secondary: #e1efff;
+  --secondary-foreground: #1a2e74;
+  --muted: #eef4ff;
+  --muted-foreground: #4a5f99;
+  --border: #d3e2f7;
+  --input: #e1efff;
+  --primary: #0b7db0;
+  --primary-foreground: #ffffff;
+  --ring: #1aace0;
+  --accent: #ffe878;
+  --accent-foreground: #7a5200;
+  --destructive: #db1468;
+  --destructive-foreground: #ffffff;
+  /* One yellow for everything bought with tickets: a fill with dark ink, and
+     a deeper amber where a price is text on white. */
+  --ticket: #f9b233;
+  --ticket-foreground: #3d2600;
+  --ticket-text: #a86200;
+  --success: #2e8b2a;
+  --success-foreground: #ffffff;
+  --epic: #c2136e;
+
+  background: linear-gradient(170deg, #dff0ff 0%, #f1f8ff 45%, #fff6e6 100%);
+  color: var(--foreground);
+  font-family: "Nunito", var(--font-sans), system-ui, sans-serif;
+}
+
+/* The document behind the shell, so overscroll never shows another colour. */
+html:has(.tv-shell),
+html:has(.tv-shell) body {
+  background: #eef6ff;
+  scrollbar-color: #b9cdea transparent;
+}
+
+.tv-shell ::selection {
+  background: color-mix(in srgb, var(--ring) 30%, transparent);
+  color: var(--foreground);
+}
+
+/* Element under the hand cursor. A white inner ring and a navy outer ring, so
+   the target reads on white cards, cover art and blue buttons alike. */
+.tv-shell [data-focusable][data-hand-hover] {
+  box-shadow:
+    0 0 0 4px #ffffff,
+    0 0 0 8px var(--foreground),
+    0 18px 40px -12px color-mix(in srgb, var(--foreground) 45%, transparent);
+}
+
+/* ─── Moving backdrop (components/tv/TvBackdrop) ───────────────────────────
+   Every moving layer is a pre-painted gradient moved by transform only, so
+   the browser composites it without repainting: affordable on a Pi while
+   hand tracking runs. The motion is slow enough to read as calm light. */
+
+.tv-cloud {
+  position: absolute;
+  width: 75vmax;
+  height: 75vmax;
+  border-radius: 9999px;
+  will-change: transform;
+  animation: tv-drift var(--drift, 44s) ease-in-out infinite alternate;
+}
+
+@keyframes tv-drift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(var(--dx, 8vw), var(--dy, 5vh), 0) scale(1.12); }
+  100% { transform: translate3d(calc(var(--dx, 8vw) * -0.6), calc(var(--dy, 5vh) * 1.4), 0) scale(0.94); }
+}
+
+.tv-ribbon {
+  position: absolute;
+  left: 0;
+  width: 200%;
+  will-change: transform;
+  animation: tv-flow var(--flow, 60s) linear infinite;
+}
+
+/* The ribbon artwork repeats at half its width, so sliding by half loops seamlessly. */
+@keyframes tv-flow {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+
+.tv-mote {
+  position: absolute;
+  bottom: -2rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.5) 35%, transparent 70%);
+  will-change: transform, opacity;
+  animation: tv-rise var(--rise, 26s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  opacity: 0;
+}
+
+@keyframes tv-rise {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  10%  { opacity: 0.9; }
+  85%  { opacity: 0.7; }
+  100% { transform: translate3d(var(--sway, 3vw), -110vh, 0); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-cloud,
+  .tv-ribbon,
+  .tv-mote {
+    animation: none;
+  }
+}
+
+html[data-reduce-motion] .tv-cloud,
+html[data-reduce-motion] .tv-ribbon,
+html[data-reduce-motion] .tv-mote {
+  animation: none !important;
+}
