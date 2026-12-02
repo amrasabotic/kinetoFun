@@ -2,6 +2,7 @@
 
 import type { LeaderboardEntry, Score, Session, User, ProfileStats } from "@/types";
 import { query, queryOne } from "@/lib/db/server";
+import { resolveAvatarColor } from "@/lib/avatar-colors";
 
 interface UserCols {
   name: string;
@@ -49,7 +50,7 @@ function colsToUser(userId: string, u: UserCols): User {
     username: u.username ?? u.name.toLowerCase().replace(/\s+/g, "-"),
     displayName: u.name,
     email: "",
-    avatarColor: u.avatar_color ?? "from-fuchsia-500 to-purple-600",
+    avatarColor: resolveAvatarColor(userId, u.avatar_color),
     level: u.level ?? 1,
     xp: u.xp ?? 0,
     joinedAt: u.created_at,

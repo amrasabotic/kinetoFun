@@ -7,25 +7,7 @@
 
 import type { User } from "@/types";
 import type { AuthError, AuthSuccess, AuthUser } from "@/types/auth";
-
-// Literal gradient strings (kept verbatim so Tailwind includes them) used as
-// deterministic avatar colors until per-user art/profile fields are stored.
-const AVATAR_GRADIENTS = [
-  "from-fuchsia-500 to-purple-600",
-  "from-cyan-500 to-blue-600",
-  "from-emerald-500 to-teal-600",
-  "from-orange-500 to-red-600",
-  "from-pink-500 to-rose-600",
-  "from-lime-500 to-green-600",
-] as const;
-
-function gradientFor(id: string): string {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  }
-  return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length];
-}
+import { avatarColorFor } from "@/lib/avatar-colors";
 
 /**
  * Project the auth identity onto the UI `User`, filling display/game fields
@@ -39,7 +21,7 @@ export function toAppUser(authUser: AuthUser): User {
     username: authUser.username ?? (localPart.toLowerCase().replace(/[^a-z0-9_]/g, "") || "player"),
     displayName: authUser.name,
     email: authUser.email,
-    avatarColor: authUser.avatarColor ?? gradientFor(authUser.id),
+    avatarColor: authUser.avatarColor ?? avatarColorFor(authUser.id),
     level: authUser.level ?? 1,
     xp: authUser.xp ?? 0,
     tickets: authUser.tickets ?? 0,

@@ -1,4 +1,5 @@
 import type { AuthUser, UserRecord } from "@/types/auth";
+import { resolveAvatarColor } from "@/lib/avatar-colors";
 
 /**
  * Map a raw database row to the public `AuthUser` shape. This is the single
@@ -14,7 +15,7 @@ export function toAuthUser(record: UserRecord): AuthUser {
     createdAt: record.created_at,
     ...(record.username && { username: record.username }),
     ...(record.bio && { bio: record.bio }),
-    ...(record.avatar_color && { avatarColor: record.avatar_color }),
+    avatarColor: resolveAvatarColor(record.id, record.avatar_color),
     ...(record.xp !== undefined && { xp: record.xp }),
     ...(record.level !== undefined && { level: record.level }),
     ...(record.tickets !== undefined && { tickets: record.tickets }),

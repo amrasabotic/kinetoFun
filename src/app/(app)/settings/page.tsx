@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
+import { AVATAR_COLORS } from "@/lib/avatar-colors";
 
 export default function SettingsPage() {
   return (
@@ -118,15 +119,6 @@ function SettingsContent() {
     setEditAvatarColor(user?.avatarColor || "");
     setProfileError(null);
   }
-
-  const AVATAR_COLORS = [
-    "from-[#1AACE0] to-[#1A2E74]",
-    "from-[#5ABB47] to-[#1A2E74]",
-    "from-[#F9B233] to-[#F7267C]",
-    "from-[#F7267C] to-[#1A2E74]",
-    "from-[#1AACE0] to-[#5ABB47]",
-    "from-purple-500 to-pink-500",
-  ];
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -246,7 +238,7 @@ function SettingsContent() {
                   {/* Avatar on a mini gradient banner */}
                   <div className="relative flex h-20 w-20 shrink-0 items-end justify-center overflow-hidden rounded-2xl">
                     <div
-                      className={`absolute inset-0 bg-gradient-to-br ${user.avatarColor || "from-primary/80 to-violet-700"}`}
+                      className={`absolute inset-0 bg-gradient-to-br ${user.avatarColor || "from-primary/80 to-[#1A2E74]"}`}
                     />
                     <div className="absolute inset-0 bg-black/20" />
                     <div className="relative -mb-1">

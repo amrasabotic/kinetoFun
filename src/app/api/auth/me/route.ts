@@ -13,6 +13,7 @@ import { destroySession } from "@/lib/auth/session";
 import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import type { AuthError, AuthSuccess } from "@/types/auth";
+import { isAvatarColor } from "@/lib/avatar-colors";
 
 // Always evaluated at request time (reads the session cookie); never cached.
 export const dynamic = "force-dynamic";
@@ -100,7 +101,8 @@ export async function PATCH(req: Request) {
     updates.bio = trimmed;
   }
 
-  if (typeof body.avatarColor === "string") {
+  // Only palette values are stored; the value ends up in a class attribute.
+  if (typeof body.avatarColor === "string" && isAvatarColor(body.avatarColor)) {
     updates.avatar_color = body.avatarColor;
   }
 

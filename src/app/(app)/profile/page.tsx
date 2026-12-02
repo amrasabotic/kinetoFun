@@ -50,7 +50,7 @@ function ProfileContent() {
   const xpIntoLevel = user.xp % 1000;
   const xpPct = Math.round((xpIntoLevel / 1000) * 100);
   const avatarGradient =
-    findShopItem(user.equippedBanner)?.className || user.avatarColor || "from-primary/80 to-violet-700";
+    findShopItem(user.equippedBanner)?.className || user.avatarColor || "from-primary/80 to-[#1A2E74]";
 
   return (
     <div className="space-y-5">
