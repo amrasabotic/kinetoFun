@@ -31,6 +31,7 @@ export default async function RootLayout({
             build never depends on reaching Google Fonts. React 19 hoists these to <head>. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- the root layout covers every page */}
         <link
           rel="stylesheet"
           precedence="default"

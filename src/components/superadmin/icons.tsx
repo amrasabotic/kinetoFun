@@ -4,7 +4,7 @@
 // searchable grid picker for the category form. Robust to unknown names
 // (falls back to Gamepad2).
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import * as Lucide from "lucide-react";
 import { Gamepad2, Search, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -42,8 +42,7 @@ export function CategoryIcon({
   name: string | undefined;
   className?: string;
 }) {
-  const Cmp = getIconCmp(name);
-  return <Cmp className={className} />;
+  return createElement(getIconCmp(name), { className });
 }
 
 export function IconPicker({

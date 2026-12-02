@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   FolderTree,
@@ -53,23 +53,29 @@ export default function CategoriesPage() {
   const { t, fmt, serverText } = useI18n();
   const c_ = t.adminCategories;
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/categories");
-      if (!res.ok) throw new Error("Failed to load categories.");
-      const json = await res.json();
-      setCategories(json.categories as Category[]);
-    } catch (err) {
-      setError(serverText(err instanceof Error ? err.message : "Failed to load categories."));
-    } finally {
-      setLoading(false);
-    }
+  function fetchCategories() {
+    return fetch("/api/admin/categories")
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load categories.");
+        return res.json();
+      })
+      .then((json) => setCategories(json.categories as Category[]))
+      .catch((err) => setError(serverText(err instanceof Error ? err.message : "Failed to load categories.")))
+      .finally(() => setLoading(false));
   }
 
+  function load() {
+    setLoading(true);
+    setError(null);
+    return fetchCategories();
+  }
+
+  const loadOnMount = useEffectEvent(() => {
+    void fetchCategories();
+  });
+
   useEffect(() => {
-    void load();
+    loadOnMount();
   }, []);
 
   const summary = useMemo(

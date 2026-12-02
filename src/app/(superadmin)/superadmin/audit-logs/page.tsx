@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ScrollText,
   CalendarClock,
@@ -98,45 +98,59 @@ export default function AuditLogsPage() {
   }, [query]);
 
   // Reset to page 1 whenever any filter changes.
-  useEffect(() => {
+  const filterKey = JSON.stringify([entity, adminId, debounced, dateFilter]);
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
     setPage(1);
-  }, [entity, adminId, debounced, dateFilter]);
+  }
 
-  const load = useCallback(async () => {
+  const requestKey = JSON.stringify([filterKey, page]);
+  const [prevRequestKey, setPrevRequestKey] = useState(requestKey);
+  if (requestKey !== prevRequestKey) {
+    setPrevRequestKey(requestKey);
     setLoading(true);
     setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (entity !== "all") params.set("entityType", entity);
-      if (adminId !== "all") params.set("adminId", adminId);
-      if (debounced) params.set("search", debounced);
-      const from = fromForDate(dateFilter);
-      if (from) params.set("from", from);
-      params.set("page", String(page));
-      params.set("limit", String(PAGE_SIZE));
-      const res = await fetch(`/api/admin/audit-logs?${params.toString()}`);
-      if (!res.ok) throw new Error("Failed to load audit logs.");
-      const json = await res.json();
-      setLogs(json.logs as AuditLog[]);
-      setSummary(json.summary as Summary);
-      setTotal(json.total as number);
-      setTotalPages(json.totalPages as number);
-      // Keep the admin filter options stable (only grow the known set).
-      setAdmins((prev) => {
-        const map = new Map(prev.map((a) => [a.id, a.name]));
-        for (const a of (json.admins ?? []) as AdminOption[]) map.set(a.id, a.name);
-        return Array.from(map, ([id, name]) => ({ id, name }));
-      });
-    } catch (err) {
-      setError(serverText(err instanceof Error ? err.message : "Failed to load audit logs."));
-    } finally {
-      setLoading(false);
-    }
-  }, [entity, adminId, debounced, dateFilter, page, serverText]);
+  }
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    const params = new URLSearchParams();
+    if (entity !== "all") params.set("entityType", entity);
+    if (adminId !== "all") params.set("adminId", adminId);
+    if (debounced) params.set("search", debounced);
+    const from = fromForDate(dateFilter);
+    if (from) params.set("from", from);
+    params.set("page", String(page));
+    params.set("limit", String(PAGE_SIZE));
+    fetch(`/api/admin/audit-logs?${params.toString()}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load audit logs.");
+        return res.json();
+      })
+      .then((json) => {
+        if (!active) return;
+        setLogs(json.logs as AuditLog[]);
+        setSummary(json.summary as Summary);
+        setTotal(json.total as number);
+        setTotalPages(json.totalPages as number);
+        // Keep the admin filter options stable (only grow the known set).
+        setAdmins((prev) => {
+          const map = new Map(prev.map((a) => [a.id, a.name]));
+          for (const a of (json.admins ?? []) as AdminOption[]) map.set(a.id, a.name);
+          return Array.from(map, ([id, name]) => ({ id, name }));
+        });
+      })
+      .catch((err) => {
+        if (active) setError(serverText(err instanceof Error ? err.message : "Failed to load audit logs."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [entity, adminId, debounced, dateFilter, page, serverText]);
 
   const filtersActive = entity !== "all" || adminId !== "all" || dateFilter !== "all" || !!debounced;
 

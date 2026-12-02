@@ -26,22 +26,18 @@ export interface UseContinuePlaying {
 export function useContinuePlaying(enabled = true): UseContinuePlaying {
   const [gameIds, setGameIds] = useState<string[]>(cached ?? []);
   const [loading, setLoading] = useState<boolean>(enabled && cached === null);
+  const [prevEnabled, setPrevEnabled] = useState(enabled);
+  if (enabled !== prevEnabled) {
+    setPrevEnabled(enabled);
+    setGameIds(enabled ? (cached ?? []) : []);
+    setLoading(enabled && cached === null);
+  }
 
   useEffect(() => {
-    if (!enabled) {
-      setGameIds([]);
-      setLoading(false);
-      return;
-    }
-
+    if (!enabled) return;
     let active = true;
 
-    if (cached) {
-      setGameIds(cached);
-      setLoading(false);
-      return;
-    }
-
+    // Once loaded, inflight stays resolved, so cached ids settle here too.
     inflight ??= fetchRecentGameIds();
     inflight
       .then((ids) => {

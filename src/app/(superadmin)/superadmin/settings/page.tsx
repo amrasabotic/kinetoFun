@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  Settings,
   ShieldAlert,
   Megaphone,
   UserPlus,
@@ -14,7 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/features/i18n/I18nProvider";
-import { Card, Skeleton, Switch, AdminButton, Select, Badge } from "@/components/superadmin/ui";
+import { Card, Switch, AdminButton, Select } from "@/components/superadmin/ui";
 
 interface PlatformSettings {
   maintenanceMode: boolean;

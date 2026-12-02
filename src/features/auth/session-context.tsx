@@ -47,15 +47,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [signedOut, setSignedOut] = useState(false);
 
-  const refresh = useCallback(async () => {
-    try {
-      setUser(await authService.me());
-    } catch {
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const refresh = useCallback(
+    () =>
+      authService
+        .me()
+        .then(
+          (me) => setUser(me),
+          () => setUser(null),
+        )
+        .finally(() => setIsLoading(false)),
+    [],
+  );
 
   useEffect(() => {
     void refresh();

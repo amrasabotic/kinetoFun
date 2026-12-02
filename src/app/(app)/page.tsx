@@ -208,7 +208,14 @@ function HeroSection() {
             {/* Mascot card */}
             {/* <div className="relative overflow-hidden rounded-[2.4rem] border-[6px] border-white bg-white/70 shadow-[0_30px_70px_rgba(47,128,255,0.3)]"> */}
               {/* <img src="/kid.gif" alt="A happy child learning and playing" className="h-auto w-full" /> */}
-              <img src="/kineto-hero.png" alt={h.imageAlt} className="h-auto w-full scale-230 origin-center pointer-events-none"  />
+              <Image
+                src="/kineto-hero.png"
+                alt={h.imageAlt}
+                width={1376}
+                height={768}
+                loading="eager"
+                className="h-auto w-full scale-230 origin-center pointer-events-none"
+              />
 
             {/* </div> */}
 
@@ -237,6 +244,7 @@ const CATEGORIES = [
   { key: "music",   emoji: "🎵", color: C.orange },
 ] as const;
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- parked; its render call in LandingPage is commented out
 function CategoryStrip() {
   const s = useI18n().t.home.strip;
   return (
@@ -421,6 +429,7 @@ function WorldsIllustration() {
   );
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- parked; its render call in LandingPage is commented out
 function FeatureGridSection() {
   const f = useI18n().t.home.features;
   const features: Feature[] = FEATURE_LOOKS.map((look, i) => ({ ...look, ...f.items[i] }));
@@ -733,9 +742,11 @@ function RewardsSection() {
             style={{ background: "linear-gradient(135deg,#FFE3F2,#E9DCFF)" }}
           >
             <div className="relative w-full h-full flex items-center justify-center animate-bob">
- <img
+ <Image
     src="/rewards.png"
     alt={rw.imageAlt}
+    width={1408}
+    height={768}
     className="w-11/12 h-11/12 object-contain drop-shadow-lg"
   />
   </div>

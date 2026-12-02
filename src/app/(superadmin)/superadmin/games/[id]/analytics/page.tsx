@@ -49,14 +49,30 @@ export default function GameAnalyticsPage({ params }: { params: Promise<{ id: st
   const { t, fmt, serverText } = useI18n();
   const an = t.adminAnalytics;
 
-  useEffect(() => {
+  const requestKey = `${id}:${days}`;
+  const [prevRequestKey, setPrevRequestKey] = useState(requestKey);
+  if (requestKey !== prevRequestKey) {
+    setPrevRequestKey(requestKey);
     setLoading(true);
     setError(null);
+  }
+
+  useEffect(() => {
+    let active = true;
     fetch(`/api/admin/games/${id}/analytics?days=${days}`)
       .then((r) => (r.ok ? r.json() : r.json().then((j) => Promise.reject(j.error ?? "Failed"))))
-      .then((d: GameAnalytics) => setData(d))
-      .catch((e) => setError(serverText(typeof e === "string" ? e : "Failed to load analytics.")))
-      .finally(() => setLoading(false));
+      .then((d: GameAnalytics) => {
+        if (active) setData(d);
+      })
+      .catch((e) => {
+        if (active) setError(serverText(typeof e === "string" ? e : "Failed to load analytics."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id, days, serverText]);
 
   return (

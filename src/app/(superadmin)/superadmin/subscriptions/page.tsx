@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
   CreditCard,
   BadgeCheck,
   Wrench,
   ShieldCheck,
   Search,
-  ChevronRight,
   Trash2,
   BadgePlus,
 } from "lucide-react";
@@ -72,31 +71,36 @@ export default function SubscriptionsPage() {
   const { t, fmt, serverText } = useI18n();
   const sb = t.adminSubscriptions;
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const [subRes, userRes] = await Promise.all([
-        fetch("/api/admin/subscriptions"),
-        fetch("/api/admin/users"),
-      ]);
-      if (!subRes.ok) throw new Error("Failed to load subscriptions.");
-      const subJson = await subRes.json();
-      setSubscriptions(subJson.subscriptions as AdminSubscription[]);
-      setSummary(subJson.summary as SubscriptionSummary);
-      if (userRes.ok) {
-        const userJson = await userRes.json();
-        setUsers((userJson.users as AdminUser[]) ?? []);
-      }
-    } catch (err) {
-      setError(serverText(err instanceof Error ? err.message : "Failed to load subscriptions."));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loadSubscriptions = useEffectEvent(() => {
+    Promise.all([
+      fetch("/api/admin/subscriptions"),
+      fetch("/api/admin/users"),
+    ])
+      .then(async ([subRes, userRes]) => {
+        if (!subRes.ok) throw new Error("Failed to load subscriptions.");
+        const subJson = await subRes.json();
+        setSubscriptions(subJson.subscriptions as AdminSubscription[]);
+        setSummary(subJson.summary as SubscriptionSummary);
+        if (userRes.ok) {
+          const userJson = await userRes.json();
+          setUsers((userJson.users as AdminUser[]) ?? []);
+        }
+      })
+      .catch((err) => {
+        setError(serverText(err instanceof Error ? err.message : "Failed to load subscriptions."));
+      })
+      .finally(() => setLoading(false));
+  });
 
-  useEffect(() => { void load(); }, []);
-  useEffect(() => { setPage(1); }, [query]);
+  useEffect(() => {
+    loadSubscriptions();
+  }, []);
+
+  const [prevQuery, setPrevQuery] = useState(query);
+  if (query !== prevQuery) {
+    setPrevQuery(query);
+    setPage(1);
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -46,7 +46,7 @@ export function AreaChart({
   const { locale, fmt } = useI18n();
   const [hover, setHover] = useState<number | null>(null);
 
-  const { line, area, points, max } = useMemo(() => {
+  const { line, area, points } = useMemo(() => {
     const innerW = W - PAD.left - PAD.right;
     const innerH = H - PAD.top - PAD.bottom;
     const max = niceMax(Math.max(1, ...data.map((d) => d.value)));
@@ -59,7 +59,7 @@ export function AreaChart({
       pts.length > 0
         ? `${line} L${pts[pts.length - 1]!.x},${PAD.top + innerH} L${pts[0]!.x},${PAD.top + innerH} Z`
         : "";
-    return { line, area, points: pts, max };
+    return { line, area, points: pts };
   }, [data]);
 
   const baseline = PAD.top + (H - PAD.top - PAD.bottom);

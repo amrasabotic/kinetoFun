@@ -194,7 +194,7 @@ function GameLaunchContent() {
     } finally {
       setPhase("done");
     }
-  }, [game, refresh, endSessionOnce, collectAchievements]);
+  }, [game, refresh, endSessionOnce, collectAchievements, serverText, pl.saveFailed]);
 
   const leaveGame = useCallback(async () => {
     // A score being saved finishes first; the done screen then leaves on its own.

@@ -21,7 +21,10 @@ export function AnnouncementBanner() {
   const { user } = useSession();
   const b = useI18n().t.common.banner;
   const [settings, setSettings] = useState<PublicSettings | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  // Nothing renders until settings arrive after hydration, so reading the tab's storage up front is safe.
+  const [dismissed, setDismissed] = useState(
+    () => typeof window !== "undefined" && !!sessionStorage.getItem(ANNOUNCEMENT_DISMISS_KEY),
+  );
 
   useEffect(() => {
     fetch("/api/settings")
@@ -30,13 +33,6 @@ export function AnnouncementBanner() {
         if (d) setSettings(d as PublicSettings);
       })
       .catch(() => {});
-  }, []);
-
-  // Read dismiss state from sessionStorage (cleared when tab closes)
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setDismissed(!!sessionStorage.getItem(ANNOUNCEMENT_DISMISS_KEY));
-    }
   }, []);
 
   if (!settings) return null;

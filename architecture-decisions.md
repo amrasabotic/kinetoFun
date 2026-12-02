@@ -1904,3 +1904,12 @@ The platform's Back button no longer draws a ring at the raw fingertip for games
 **Out of scope.** The Raspberry Pi device files (`device/raspberry-pi/`: Wi-Fi setup portal, TV loading screen, setup service) stay English for now.
 
 **Verification.** `src/lib/i18n/i18n.test.ts`: locale choice from cookie and header, every English dictionary string has non-empty Albanian text, API errors and reward labels translate, relative times and categories format per language. Typecheck clean for all platform code. Not yet reviewed by a native speaker or tried on the Pi.
+
+## ADR-093 — React compiler lint rules enforced as errors
+
+**Date:** 2026-12-02
+**Status:** Accepted
+
+**Decision.** `react-hooks/set-state-in-effect`, `react-hooks/purity` and `react-hooks/static-components` run at their default error level, and CI fails on them. Effects only subscribe to or fetch from outside systems; they never set state synchronously. The patterns used instead: state that has to follow a prop, the route or a filter is reset during render behind a previous-value check (`useLeaderboard`, `useRating`, `useContinuePlaying`, TopBar and admin shell drawers, page resets on admin lists, the library's `?category=` preselect); fetches set state only in promise callbacks and ignore results that arrive after the inputs changed; mount-only admin loads run through `useEffectEvent`; values kept in browser storage or the clock are read with `useSyncExternalStore`, whose server snapshot keeps hydration matching. Render stays pure, so "new this week" on the admin users page counts back from when the list loaded, not from `Date.now()` during render.
+
+**Consequences.** The rule treats any `setState` inside an `async` function called from an effect as synchronous, even after an `await`, so loaders called from effects are written as promise chains. The gitignored local folder `src/app/(app)/games/games/` is excluded from ESLint.
