@@ -4,10 +4,14 @@
 // therefore stored the first time it is seen, so every later pairing on this
 // browser still identifies the unit.
 
+import { isValidDeviceKey, WEB_DEVICE_KEY_PREFIX } from "@/lib/tv/device-key-format";
+
 export const DEVICE_KEY_STORAGE_KEY = "kf_tv_device";
 
-/** The shape the kit's setup script accepts for a device key. */
-const VALID_DEVICE_KEY = /^[A-Za-z0-9_-]{3,64}$/;
+/** A key for a browser standing in for a TV; always passes the server's check. */
+export function generateWebDeviceKey(): string {
+  return `${WEB_DEVICE_KEY_PREFIX}${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export type DeviceKeyStore = Pick<Storage, "getItem" | "setItem">;
 
@@ -37,7 +41,7 @@ export function resolveDeviceKey(
   generate: () => string,
 ): string {
   if (explicit) {
-    if (VALID_DEVICE_KEY.test(explicit)) remember(store, explicit);
+    if (isValidDeviceKey(explicit)) remember(store, explicit);
     return explicit;
   }
 

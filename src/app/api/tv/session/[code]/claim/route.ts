@@ -7,8 +7,9 @@
 //
 // What the TV receives is a standard session cookie minted server-side — never
 // the user's password, and never anything that travelled through the QR code.
-// Authorization is the `x-tv-secret` header: only the client that created this
-// pairing session can claim it, and only after a phone has authenticated it.
+// Authorization is the TV secret (cookie, or the legacy x-tv-secret header):
+// only the client that created this pairing session can claim it, and only
+// after a phone has authenticated it.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getUserRepository } from "@/lib/auth/repository";
@@ -16,7 +17,16 @@ import { createSession } from "@/lib/auth/session";
 import { verifyToken } from "@/lib/auth/jwt";
 import { toAuthUser } from "@/lib/auth/serialize";
 import { markEnded, markReady, revokeTvAuthSession } from "@/lib/data/tv-repository";
-import { isTerminal, isTvRequest, loadSessionByCode, sessionMeta } from "@/lib/tv/request";
+import { TV_LIMITS } from "@/lib/tv/limits";
+import {
+  acknowledgeTv,
+  authenticateTv,
+  isTerminal,
+  limited,
+  limitedByAddress,
+  loadSessionByCode,
+  sessionMeta,
+} from "@/lib/tv/request";
 
 export const dynamic = "force-dynamic";
 
@@ -28,12 +38,33 @@ export async function POST(
 
   try {
     const loaded = await loadSessionByCode(code);
-    if ("notFound" in loaded) return loaded.notFound;
+    if ("notFound" in loaded) {
+      return limitedByAddress(request, "claim", false) ?? loaded.notFound;
+    }
 
     const { row, status } = loaded;
 
-    if (!isTvRequest(request, row)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const credential = authenticateTv(request, row);
+    if (!credential) {
+      return (
+        limitedByAddress(request, "claim", false) ??
+        NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      );
+    }
+
+    // Both gates are counted only once the secret is proven, so a stranger who
+    // can see the code cannot use up the budget of the TV or of its address.
+    const addressGate = limitedByAddress(request, "claim", true);
+    if (addressGate) return addressGate;
+    const codeGate = limited(`tv-claim:code:${row.id}`, TV_LIMITS.claimCode);
+    if (codeGate) return codeGate;
+
+    // A retired unit may not sign in, even with a session that was paired earlier.
+    if (row.device_status === "retired") {
+      return NextResponse.json(
+        { error: "Failed to finish setting up this TV." },
+        { status: 403 },
+      );
     }
 
     if (isTerminal(status)) {
@@ -80,7 +111,7 @@ export async function POST(
     const payload = await verifyToken(token);
     await markReady(row.id, payload?.sid ?? null);
 
-    return NextResponse.json({ user: { name: user.name } });
+    return acknowledgeTv(NextResponse.json({ user: { name: user.name } }), credential);
   } catch (err) {
     console.error("[api] POST /api/tv/session/[code]/claim:", err);
     return NextResponse.json(

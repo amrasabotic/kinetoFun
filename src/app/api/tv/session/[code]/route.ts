@@ -2,18 +2,26 @@
 //
 // Two callers, two answers:
 //
-//   The TV  presents `x-tv-secret` and polls this once a second while waiting.
-//           Once paired it also gets the display name for the welcome screen.
+//   The TV  presents its secret (cookie, or the legacy x-tv-secret header) and
+//           polls this every two seconds while waiting. Once paired it also
+//           gets the display name for the welcome screen.
 //
 //   A phone that has just scanned the QR calls it WITHOUT the secret, only to
-//           learn whether the code is still usable. It gets the bare status —
-//           never the paired user's name — so knowing a code (which is printed
+//           learn whether the code is still usable. It gets the bare status,
+//           never the paired user's name, so knowing a code (which is printed
 //           on a TV screen, in a room, possibly on camera) reveals nothing
 //           about whose account is on it.
 
 import { NextRequest, NextResponse } from "next/server";
 import { findPairedUserName, touchLastSeen } from "@/lib/data/tv-repository";
-import { isTvRequest, loadSessionByCode } from "@/lib/tv/request";
+import { TV_LIMITS } from "@/lib/tv/limits";
+import {
+  acknowledgeTv,
+  authenticateTv,
+  limited,
+  limitedByAddress,
+  loadSessionByCode,
+} from "@/lib/tv/request";
 
 export const dynamic = "force-dynamic";
 
@@ -25,14 +33,27 @@ export async function GET(
 
   try {
     const loaded = await loadSessionByCode(code);
-    if ("notFound" in loaded) return loaded.notFound;
+    if ("notFound" in loaded) {
+      return limitedByAddress(request, "poll", false) ?? loaded.notFound;
+    }
 
     const { row, status } = loaded;
 
-    // Unauthenticated view: status only.
-    if (!isTvRequest(request, row)) {
+    // Unauthenticated view: status only. Counted in the failure bucket, so
+    // junk requests never use up the budget of real units on the same address.
+    const credential = authenticateTv(request, row);
+    if (!credential) {
+      const addressGate = limitedByAddress(request, "poll", false);
+      if (addressGate) return addressGate;
       return NextResponse.json({ status });
     }
+
+    // Both gates are counted only once the secret is proven, so knowing the
+    // code on screen does not let a stranger use up the TV's budget.
+    const addressGate = limitedByAddress(request, "poll", true);
+    if (addressGate) return addressGate;
+    const codeGate = limited(`tv-poll:code:${row.id}`, TV_LIMITS.pollCode);
+    if (codeGate) return codeGate;
 
     // The TV's view. Treat the poll as a liveness ping.
     await touchLastSeen(row.id, row.device_id);
@@ -40,13 +61,13 @@ export async function GET(
     if ((status === "authenticated" || status === "ready") && row.user_id) {
       const name = await findPairedUserName(row.user_id);
       // A paired user who has since been deleted or deactivated leaves the TV
-      // holding a session it can't use — report it as ended so the TV recovers
+      // holding a session it can't use. Report it as ended so the TV recovers
       // by generating a fresh code.
-      if (!name) return NextResponse.json({ status: "ended" as const });
-      return NextResponse.json({ status, user: { name } });
+      if (!name) return acknowledgeTv(NextResponse.json({ status: "ended" as const }), credential);
+      return acknowledgeTv(NextResponse.json({ status, user: { name } }), credential);
     }
 
-    return NextResponse.json({ status });
+    return acknowledgeTv(NextResponse.json({ status }), credential);
   } catch (err) {
     console.error("[api] GET /api/tv/session/[code]:", err);
     return NextResponse.json(

@@ -7,50 +7,42 @@
 // a TV waiting on a QR code has no latency budget worth the complexity.
 
 import { useCallback, useEffect, useState } from "react";
+import { TV_POLL_INTERVAL_MS } from "@/lib/tv/limits";
 import type { TvSessionView } from "@/lib/tv/pairing";
-import { resolveDeviceKey } from "./device-key";
+import { generateWebDeviceKey, resolveDeviceKey } from "./device-key";
+import { backoffDelayMs, parseRetryAfterSec, retryDelayMs } from "./retry-delay";
+import {
+  clearStoredTvSession,
+  readStoredTvSession,
+  storeTvSession,
+} from "./session-storage";
+import { parseTvSessionValue, type StoredTvSession } from "./stored-session";
+import { tvFetch } from "./tv-fetch";
 
-/** What the TV keeps between reloads. The secret never leaves this device. */
-export interface StoredTvSession {
-  sessionId: string;
-  pairingCode: string;
-  tvSecret: string;
-  expiresAt: string;
-  joinUrl: string;
-}
+const UNREACHABLE_MESSAGE = "Couldn't reach KinetoFun.";
 
-const SESSION_KEY = "kf_tv_session";
-const POLL_MS = 2000;
-/** Cap on the backoff applied while the API is unreachable. */
-const MAX_BACKOFF_MS = 15000;
+/** A refused or failed request, with what the TV needs to decide how to wait. */
+class TvRequestError extends Error {
+  retryAfterSec: number | null;
+  /** Retrying cannot help; the TV shows the error and waits for the user. */
+  permanent: boolean;
 
-export function readStoredTvSession(): StoredTvSession | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredTvSession>;
-    if (!parsed.sessionId || !parsed.pairingCode || !parsed.tvSecret) return null;
-    return parsed as StoredTvSession;
-  } catch {
-    return null;
+  constructor(message: string, options: { retryAfterSec?: number | null; permanent?: boolean } = {}) {
+    super(message);
+    this.retryAfterSec = options.retryAfterSec ?? null;
+    this.permanent = options.permanent ?? false;
   }
 }
 
-export function clearStoredTvSession(): void {
-  try {
-    window.localStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* private mode / storage disabled — the TV just re-pairs on reload */
-  }
-}
-
-function storeTvSession(session: StoredTvSession): void {
-  try {
-    window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  } catch {
-    /* non-fatal: pairing still works, it just won't survive a refresh */
-  }
+async function requestError(
+  response: Response,
+  options: { permanent?: boolean } = {},
+): Promise<TvRequestError> {
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
+  return new TvRequestError(body?.error ?? UNREACHABLE_MESSAGE, {
+    retryAfterSec: parseRetryAfterSec(response.headers.get("retry-after")),
+    permanent: options.permanent,
+  });
 }
 
 /**
@@ -65,11 +57,7 @@ function deviceKeyForSession(explicit?: string | null): string {
   } catch {
     store = null;
   }
-  return resolveDeviceKey(
-    explicit,
-    store,
-    () => `kf-tv-web-${Math.random().toString(36).slice(2, 10)}`,
-  );
+  return resolveDeviceKey(explicit, store, generateWebDeviceKey);
 }
 
 export interface TvSessionState {
@@ -122,6 +110,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let failures = 0;
+    let goneInARow = 0;
     // The effect owns the live session: it is restored from storage on mount and
     // replaced whenever a code is retired. Keeping it in the closure (rather
     // than a ref synced during render) keeps the poll loop's view consistent.
@@ -133,7 +122,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
     };
 
     /** Ask the server for a brand-new pairing session. */
-    async function create(): Promise<StoredTvSession | null> {
+    async function create(): Promise<StoredTvSession> {
       const response = await fetch("/api/tv/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -142,14 +131,15 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
       });
 
       if (!response.ok) {
-        // 429 is transient (a TV hammering create); anything else is a real
-        // server-side problem worth surfacing on screen.
-        if (response.status === 429) return null;
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Couldn't reach KinetoFun.");
+        // 403 (device retired) and 422 (malformed device key) cannot be fixed by
+        // asking again: show them and wait for the Try again button. Everything
+        // else, 429 included, is retried with a growing delay.
+        const refused = response.status === 403 || response.status === 422;
+        throw await requestError(response, { permanent: refused });
       }
 
-      const created = (await response.json()) as StoredTvSession;
+      const created = parseTvSessionValue(await response.json().catch(() => null));
+      if (!created) throw new TvRequestError(UNREACHABLE_MESSAGE);
       storeTvSession(created);
       return created;
     }
@@ -161,31 +151,42 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
         if (!current) {
           current = await create();
           if (cancelled) return;
-          if (!current) {
-            schedule(POLL_MS * 2);
-            return;
-          }
           setSession(current);
           setStatus("waiting");
         }
 
-        const response = await fetch(
+        const result = await tvFetch(
           `/api/tv/session/${encodeURIComponent(current.pairingCode)}`,
-          { headers: { "x-tv-secret": current.tvSecret }, cache: "no-store" },
+          {},
+          current,
         );
+        const { response } = result;
 
         if (cancelled) return;
+        if (result.session) current = result.session;
 
-        // Any successful round-trip clears the reconnecting banner.
-        failures = 0;
-        setReconnecting(false);
-        setError(null);
+        // Only a 404 means the session is gone. A refusal (429) or a server
+        // error is a failure to wait out, never a reason to ask for a new code.
+        if (!response.ok && response.status !== 404) throw await requestError(response);
 
         const body = (await response.json().catch(() => ({}))) as {
           status?: TvSessionView;
           user?: { name?: string };
         };
-        const next = response.status === 404 ? "not_found" : body.status ?? "not_found";
+        let next = response.status === 404 ? "not_found" : body.status;
+        if (!next) throw new TvRequestError(UNREACHABLE_MESSAGE);
+
+        // A session with no stored secret is owned through its cookie alone. A
+        // 200 the server did not tie to that cookie means the cookie is gone
+        // (lost before it reached the disk, or blocked), so the session can
+        // never be claimed. It is retired like any dead code, and the growing
+        // delay below keeps blocked cookies from becoming a create loop.
+        if (response.ok && !current.tvSecret && !result.recognised) next = "not_found";
+
+        // Any usable answer clears the reconnecting banner.
+        failures = 0;
+        setReconnecting(false);
+        setError(null);
 
         // A code that can never be used again: drop it and start over so the TV
         // always has something scannable on screen.
@@ -195,9 +196,13 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
           setSession(null);
           setUserName(null);
           setStatus("starting");
-          schedule(200);
+          // An ordinary expiry starts over at once; codes that keep dying
+          // straight away are retried with a growing delay.
+          goneInARow += 1;
+          schedule(goneInARow === 1 ? 200 : backoffDelayMs(goneInARow));
           return;
         }
+        goneInARow = 0;
 
         setStatus(next);
         if (body.user?.name) setUserName(body.user.name);
@@ -205,14 +210,20 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
         // Paired — the page navigates away; stop polling.
         if (next === "authenticated" || next === "ready") return;
 
-        schedule(POLL_MS);
+        schedule(TV_POLL_INTERVAL_MS);
       } catch (err) {
         if (cancelled) return;
+        if (err instanceof TvRequestError && err.permanent) {
+          setReconnecting(false);
+          setError(err.message);
+          return;
+        }
         failures += 1;
         setReconnecting(true);
         if (err instanceof Error && failures >= 5) setError(err.message);
-        // Back off so an offline TV isn't spinning on the network every 2s.
-        schedule(Math.min(POLL_MS * 2 ** Math.min(failures, 4), MAX_BACKOFF_MS));
+        // Back off so an offline or rate-limited TV isn't asking every 2s, and
+        // wait at least as long as the server asks.
+        schedule(retryDelayMs(failures, err instanceof TvRequestError ? err.retryAfterSec : null));
       }
     }
 

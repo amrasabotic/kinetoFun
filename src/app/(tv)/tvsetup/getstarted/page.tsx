@@ -16,11 +16,9 @@ import { useSession } from "@/features/auth/session-context";
 import { useHandInput } from "@/features/hand-input/HandInputProvider";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
-import {
-  clearStoredTvSession,
-  readStoredTvSession,
-  type StoredTvSession,
-} from "@/features/tv/useTvSession";
+import { clearStoredTvSession, readStoredTvSession } from "@/features/tv/session-storage";
+import type { StoredTvSession } from "@/features/tv/stored-session";
+import { tvFetch } from "@/features/tv/tv-fetch";
 
 type Phase = "claiming" | "ready" | "failed";
 
@@ -62,10 +60,12 @@ export default function TvGetStartedPage() {
     // the only in-flight result and leave this screen spinning forever.
     void (async () => {
       try {
-        const response = await fetch(
+        const { response, session } = await tvFetch(
           `/api/tv/session/${encodeURIComponent(stored.pairingCode)}/claim`,
-          { method: "POST", headers: { "x-tv-secret": stored.tvSecret }, cache: "no-store" },
+          { method: "POST" },
+          stored,
         );
+        storedRef.current = session;
 
         const body = (await response.json().catch(() => ({}))) as {
           user?: { name?: string };
@@ -105,11 +105,11 @@ export default function TvGetStartedPage() {
     if (stored) {
       // Ends the pairing and revokes only the session minted for this TV — the
       // user stays signed in on their phone.
-      await fetch(`/api/tv/session/${encodeURIComponent(stored.pairingCode)}/leave`, {
-        method: "POST",
-        headers: { "x-tv-secret": stored.tvSecret },
-        cache: "no-store",
-      }).catch(() => {});
+      await tvFetch(
+        `/api/tv/session/${encodeURIComponent(stored.pairingCode)}/leave`,
+        { method: "POST" },
+        stored,
+      ).catch(() => {});
     }
     clearStoredTvSession();
     await refresh().catch(() => {});

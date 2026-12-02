@@ -1,18 +1,25 @@
 // POST /api/tv/session  { deviceKey?, name? }
-//   → { sessionId, pairingCode, tvSecret, expiresAt, joinUrl }
+//   → { sessionId, pairingCode, expiresAt, joinUrl }  (+ sets kf_tv_secret)
 //
 // Called by the TV itself (Chromium on a Raspberry Pi, or a desktop browser
 // simulating one). Deliberately unauthenticated: the whole point of pairing is
-// that the TV has no user yet. `tvSecret` is returned exactly once here and is
-// the TV's only credential for the rest of the flow — everything else about the
-// session is public-by-design (the code is printed on screen).
+// that the TV has no user yet. The TV's secret is delivered once, in an
+// httpOnly cookie that scripts in the page cannot read, and is the TV's only
+// credential for the rest of the flow; everything else about the session is
+// public-by-design (the code is printed on screen).
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { randomBytes } from "node:crypto";
 import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
-import { generateTvSecret, hashTvSecret } from "@/lib/tv/pairing";
+import { siteOrigin } from "@/lib/http/site-origin";
+import { DEVICE_KEY_PATTERN } from "@/lib/tv/device-key-format";
+import { setTvSecretCookie } from "@/lib/tv/request";
+import {
+  generateAnonymousDeviceKey,
+  generateTvSecret,
+  hashTvSecret,
+} from "@/lib/tv/pairing";
 import {
   createTvSession,
   endOtherWaitingSessions,
@@ -24,28 +31,9 @@ export const dynamic = "force-dynamic";
 const createSchema = z.object({
   // A real device sends its stable key (e.g. 'KF-TV-001'). A browser simulating
   // a TV may omit it, in which case we mint an anonymous one.
-  deviceKey: z.string().trim().min(3).max(64).optional(),
+  deviceKey: z.string().regex(DEVICE_KEY_PATTERN, "Invalid input").optional(),
   name: z.string().trim().min(1).max(80).optional(),
 });
-
-/**
- * The origin the phone should be sent to. Behind a proxy the request URL is the
- * internal one, so prefer the forwarded headers — same reasoning as the
- * password-reset link in /api/auth/forgot-password.
- */
-function resolveOrigin(request: NextRequest): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
-  if (configured) return configured;
-
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (host) {
-    const proto =
-      request.headers.get("x-forwarded-proto") ??
-      (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
-    return `${proto}://${host}`;
-  }
-  return new URL(request.url).origin;
-}
 
 export async function POST(request: NextRequest) {
   const ip = clientIp(request);
@@ -73,27 +61,33 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const deviceKey =
-      parsed.data.deviceKey ?? `kf-tv-anon-${randomBytes(8).toString("hex")}`;
-    const deviceId = await findOrCreateDevice(deviceKey, parsed.data.name ?? null);
+    const deviceKey = parsed.data.deviceKey ?? generateAnonymousDeviceKey();
+    const device = await findOrCreateDevice(deviceKey, parsed.data.name ?? null);
+
+    // A retired unit must not start new pairings.
+    if (device.status === "retired") {
+      return NextResponse.json({ error: "Failed to create a TV session." }, { status: 403 });
+    }
 
     const tvSecret = generateTvSecret();
     const session = await createTvSession({
-      deviceId,
+      deviceId: device.id,
       secretHash: hashTvSecret(tvSecret),
     });
 
     // A TV that reloaded left its previous code on screen for nobody; retire it
     // so only the code currently displayed is scannable.
-    await endOtherWaitingSessions(deviceId, session.id);
+    await endOtherWaitingSessions(device.id, session.id);
+
+    // Replaces the cookie of any earlier session on this browser.
+    await setTvSecretCookie(tvSecret);
 
     return NextResponse.json(
       {
         sessionId: session.id,
         pairingCode: session.pairing_code,
-        tvSecret,
         expiresAt: session.expires_at,
-        joinUrl: `${resolveOrigin(request)}/tv/join/${session.pairing_code}`,
+        joinUrl: `${siteOrigin(request)}/tv/join/${session.pairing_code}`,
       },
       { status: 201 },
     );

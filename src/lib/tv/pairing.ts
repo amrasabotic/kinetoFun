@@ -8,13 +8,15 @@
 //                 Safety comes from the 5-minute TTL, single-use pairing, and
 //                 the rate limit on the join endpoint — not from its entropy.
 //
-//   tv secret     256 bits, returned exactly once when the TV creates the
-//                 session, held only by the TV client. Required to read the
-//                 paired user's name, to claim an auth session, and to end the
-//                 pairing. Stored as a SHA-256 hash (same as password reset
-//                 tokens), so a database read can't impersonate a TV.
+//   tv secret     256 bits, delivered exactly once when the TV creates the
+//                 session, in an httpOnly cookie that scripts in the page
+//                 cannot read. Required to read the paired user's name, to
+//                 claim an auth session, and to end the pairing. Stored as a
+//                 SHA-256 hash (same as password reset tokens), so a database
+//                 read can't impersonate a TV.
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { ANONYMOUS_DEVICE_KEY_PREFIX } from "./device-key-format";
 
 /** How long a `waiting` pairing session stays scannable. */
 export const PAIRING_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -58,6 +60,11 @@ export function generatePairingCode(length = CODE_LENGTH): string {
 /** The TV's long-lived-for-this-session secret. Returned to the TV once. */
 export function generateTvSecret(): string {
   return randomBytes(32).toString("base64url");
+}
+
+/** Key for a unit that sent none; always passes `isValidDeviceKey`. */
+export function generateAnonymousDeviceKey(): string {
+  return `${ANONYMOUS_DEVICE_KEY_PREFIX}${randomBytes(8).toString("hex")}`;
 }
 
 /** SHA-256 hex of a raw TV secret — the only form we persist. */

@@ -23,8 +23,30 @@ export interface TvSessionRow {
   last_seen_at: string | null;
 }
 
-const SESSION_COLUMNS = `id, device_id, pairing_code, secret_hash, status,
-  user_id, auth_session_id, created_at, expires_at, authenticated_at, last_seen_at`;
+/** Whether a TV device may still pair. Mirrors the tv_devices check constraint. */
+export type TvDeviceStatus = "active" | "retired";
+
+/** A session row with the status of the device it belongs to (null when unlinked). */
+export interface TvSessionWithDevice extends TvSessionRow {
+  device_status: TvDeviceStatus | null;
+}
+
+const SESSION_COLUMN_LIST = [
+  "id",
+  "device_id",
+  "pairing_code",
+  "secret_hash",
+  "status",
+  "user_id",
+  "auth_session_id",
+  "created_at",
+  "expires_at",
+  "authenticated_at",
+  "last_seen_at",
+];
+
+const SESSION_COLUMNS = SESSION_COLUMN_LIST.join(", ");
+const SESSION_COLUMNS_QUALIFIED = SESSION_COLUMN_LIST.map((c) => `s.${c}`).join(", ");
 
 /**
  * Look up a TV device by its stable key, creating it on first sight. A real Pi
@@ -34,20 +56,20 @@ const SESSION_COLUMNS = `id, device_id, pairing_code, secret_hash, status,
 export async function findOrCreateDevice(
   deviceKey: string,
   name?: string | null,
-): Promise<string> {
+): Promise<{ id: string; status: TvDeviceStatus }> {
   // ON CONFLICT DO UPDATE (rather than DO NOTHING) so the RETURNING clause
   // always yields a row, even when the device already existed.
-  const row = await queryOne<{ id: string }>(
+  const row = await queryOne<{ id: string; status: TvDeviceStatus }>(
     `INSERT INTO public.tv_devices (device_key, name, last_seen_at)
      VALUES ($1, $2, now())
      ON CONFLICT (device_key) DO UPDATE
        SET last_seen_at = now(),
            name = COALESCE(EXCLUDED.name, public.tv_devices.name)
-     RETURNING id`,
+     RETURNING id, status`,
     [deviceKey, name ?? null],
   );
   if (!row) throw new Error("[db] findOrCreateDevice: no row returned");
-  return row.id;
+  return row;
 }
 
 /**
@@ -77,9 +99,12 @@ export async function createTvSession(input: {
   throw new Error("[db] createTvSession: could not allocate a unique code");
 }
 
-export async function findByCode(code: string): Promise<TvSessionRow | null> {
-  return queryOne<TvSessionRow>(
-    `SELECT ${SESSION_COLUMNS} FROM public.tv_sessions WHERE pairing_code = $1`,
+export async function findByCode(code: string): Promise<TvSessionWithDevice | null> {
+  return queryOne<TvSessionWithDevice>(
+    `SELECT ${SESSION_COLUMNS_QUALIFIED}, d.status AS device_status
+     FROM public.tv_sessions s
+     LEFT JOIN public.tv_devices d ON d.id = s.device_id
+     WHERE s.pairing_code = $1`,
     [code],
   );
 }

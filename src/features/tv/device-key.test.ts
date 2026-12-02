@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { DEVICE_KEY_STORAGE_KEY, resolveDeviceKey, type DeviceKeyStore } from "./device-key";
+import { describe, expect, it, vi } from "vitest";
+import { isValidDeviceKey } from "@/lib/tv/device-key-format";
+import {
+  DEVICE_KEY_STORAGE_KEY,
+  generateWebDeviceKey,
+  resolveDeviceKey,
+  type DeviceKeyStore,
+} from "./device-key";
 
 function memoryStore(initial?: string): DeviceKeyStore & { value: () => string | null } {
   const data = new Map<string, string>();
@@ -93,5 +99,18 @@ describe("resolveDeviceKey with unusable storage", () => {
   it("returns a generated key when storage is missing or throws", () => {
     expect(resolveDeviceKey(null, null, generate)).toBe("kf-tv-web-generated");
     expect(resolveDeviceKey(null, throwingStore, generate)).toBe("kf-tv-web-generated");
+  });
+});
+
+describe("generateWebDeviceKey", () => {
+  it("always produces a key the server accepts", () => {
+    for (const random of [0, 0.5, 0.123456789, 0.999999999999, Number.MIN_VALUE]) {
+      const spy = vi.spyOn(Math, "random").mockReturnValue(random);
+      expect(isValidDeviceKey(generateWebDeviceKey())).toBe(true);
+      spy.mockRestore();
+    }
+    for (let i = 0; i < 200; i += 1) {
+      expect(isValidDeviceKey(generateWebDeviceKey())).toBe(true);
+    }
   });
 });
