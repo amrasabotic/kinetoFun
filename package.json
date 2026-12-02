@@ -9,6 +9,7 @@
     "build": "node scripts/build-games.js && next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "build:games": "node scripts/build-games.js",
     "build:game": "node scripts/build-games.js",
@@ -31,7 +32,8 @@
     "react-dom": "19.2.4",
     "resend": "^6.17.2",
     "sonner": "^2.0.7",
-    "three": "^0.184.0"
+    "three": "^0.184.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

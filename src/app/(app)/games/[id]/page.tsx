@@ -131,7 +131,7 @@ export default function GameDetailPage() {
           <div className="flex items-baseline gap-3">
             <h2 className="text-lg font-bold text-foreground">{d.about}</h2>
             <span className="font-mono text-[10px] uppercase tracking-widest text-foreground/35">
-              // {fmt.category(game.category)}
+              {"// "}{fmt.category(game.category)}
             </span>
           </div>
           <p className="text-base leading-relaxed text-foreground/70">
@@ -157,7 +157,7 @@ export default function GameDetailPage() {
             <div className="flex items-baseline gap-3">
               <h2 className="text-lg font-bold text-foreground">{d.topScores}</h2>
               <span className="font-mono text-[10px] uppercase tracking-widest text-foreground/35">
-                // {d.global}
+                {"// "}{d.global}
               </span>
             </div>
             <ButtonLink href="/leaderboard" variant="ghost" size="sm">

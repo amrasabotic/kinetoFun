@@ -30,8 +30,6 @@ function ProfileContent() {
   const { t, fmt, serverText } = useI18n();
   const p = t.profile;
 
-  if (!user) return null;
-
   const enrichedStats = useMemo(() => {
     if (!stats) return null;
     return {
@@ -46,6 +44,8 @@ function ProfileContent() {
       })),
     };
   }, [stats, games]);
+
+  if (!user) return null;
 
   const xpIntoLevel = user.xp % 1000;
   const xpPct = Math.round((xpIntoLevel / 1000) * 100);
