@@ -7,9 +7,12 @@
 
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
 import { HAND_MODEL_URL, MEDIAPIPE_WASM_URL } from "./assets";
+import { createCameraWatch, type WatchEvent } from "./camera-watch";
 import { createFramePacer } from "./frame-pacing";
+import { watchVideoInputs } from "./video-inputs";
 
-export type TrackerStatus = "loading" | "ready" | "denied" | "no-camera" | "error";
+/** `lost` is a camera that worked and was then unplugged or taken away. */
+export type TrackerStatus = "loading" | "ready" | "denied" | "no-camera" | "error" | "lost";
 
 export interface HandSample {
   present: boolean;
@@ -38,6 +41,18 @@ interface StartOptions {
 }
 
 const INDEX_TIP = 8;
+
+function openCamera(): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      facingMode: "user",
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+      frameRate: { ideal: 30 },
+    },
+  });
+}
 
 function cameraErrorStatus(err: unknown): TrackerStatus {
   const name = err instanceof DOMException ? err.name : "";
@@ -89,12 +104,89 @@ export function startHandTracker({
   const shouldInfer = createFramePacer(maxFps);
   const useVideoFrames = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
 
+  // Camera loss and recovery. The rules live in camera-watch; this part only
+  // wires browser events to them and carries out each decision.
+  const watch = createCameraWatch();
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let unbindTrack: (() => void) | null = null;
+  let stopWatchingInputs: (() => void) | null = null;
+
   const scheduleNext = () => {
     if (!alive) return;
     frameHandle = useVideoFrames
       ? video.requestVideoFrameCallback(detect)
       : requestAnimationFrame(detect);
   };
+
+  const clearRetryTimer = () => {
+    if (retryTimer !== null) clearTimeout(retryTimer);
+    retryTimer = null;
+  };
+
+  // Releasing the camera matters: a game iframe opened next needs it, and a
+  // camera that was unplugged must not keep a dead stream attached.
+  function releaseCamera() {
+    if (useVideoFrames) video.cancelVideoFrameCallback(frameHandle);
+    else cancelAnimationFrame(frameHandle);
+    unbindTrack?.();
+    unbindTrack = null;
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
+    video.srcObject = null;
+    lastVideoTime = -1;
+  }
+
+  function dispatch(event: WatchEvent) {
+    if (!alive) return;
+    const decision = watch.handle(event);
+
+    if (decision.timer.action !== "keep") clearRetryTimer();
+    if (decision.timer.action === "set") {
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        dispatch({ type: "retry-timer" });
+      }, decision.timer.delayMs);
+    }
+
+    if (decision.status === "lost") releaseCamera();
+    if (decision.status) onStatus(decision.status);
+    if (decision.startNow) void recoverCamera();
+  }
+
+  function watchStream(current: MediaStream) {
+    const track = current.getVideoTracks()[0];
+    if (!track) return;
+    const onEnded = () => dispatch({ type: "track-ended" });
+    track.addEventListener("ended", onEnded);
+    unbindTrack = () => track.removeEventListener("ended", onEnded);
+    // The camera may already be gone by the time the stream is watched.
+    if (track.readyState === "ended") queueMicrotask(onEnded);
+  }
+
+  async function recoverCamera() {
+    let next: MediaStream | null = null;
+    try {
+      next = await openCamera();
+      if (!alive) {
+        next.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = next;
+      video.srcObject = next;
+      await video.play();
+    } catch {
+      next?.getTracks().forEach((t) => t.stop());
+      if (stream === next) stream = null;
+      if (alive) video.srcObject = null;
+      dispatch({ type: "start-failed" });
+      return;
+    }
+
+    if (!alive || !next) return;
+    watchStream(next);
+    dispatch({ type: "start-succeeded" });
+    scheduleNext();
+  }
 
   // Pacing uses the camera's own clock: the callback time is aligned to the
   // display refresh, so frames near a refresh boundary would alternate between
@@ -135,16 +227,7 @@ export function startHandTracker({
 
     // Camera and model load in parallel; the model is the slow part on a cold
     // cache, and a missing camera should be reported without waiting for it.
-    const cameraPromise = navigator.mediaDevices
-      .getUserMedia({
-        audio: false,
-        video: {
-          facingMode: "user",
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          frameRate: { ideal: 30 },
-        },
-      })
+    const cameraPromise = openCamera()
       .then((s) => ({ ok: true as const, stream: s }))
       .catch((err: unknown) => ({ ok: false as const, err }));
 
@@ -190,17 +273,22 @@ export function startHandTracker({
     if (!alive) return;
     onStatus("ready");
     scheduleNext();
+
+    // Watching starts once the camera works: a camera that never opened is
+    // reported by its start error instead.
+    watchStream(camera.stream);
+    stopWatchingInputs = watchVideoInputs(navigator.mediaDevices, (hasVideoInput) =>
+      dispatch({ type: "devices-changed", hasVideoInput }),
+    );
   }
 
   void init();
 
   return () => {
     alive = false;
-    if (useVideoFrames) video.cancelVideoFrameCallback(frameHandle);
-    else cancelAnimationFrame(frameHandle);
-    // Releasing the camera matters: a game iframe opened next needs it.
-    stream?.getTracks().forEach((t) => t.stop());
-    video.srcObject = null;
+    clearRetryTimer();
+    stopWatchingInputs?.();
+    releaseCamera();
     landmarker?.close();
   };
 }

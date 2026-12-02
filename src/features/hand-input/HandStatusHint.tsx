@@ -5,10 +5,12 @@ import type { TrackerStatus } from "./tracker";
 import { useI18n } from "@/features/i18n/I18nProvider";
 
 /**
- * One line at the bottom of the screen telling the player what hand control
- * is doing. Nothing shows while a hand is being tracked, and on screens with
+ * One line at the top of the screen telling the player what hand control is
+ * doing. Nothing shows while a hand is being tracked, and on screens with
  * nothing to select (the pairing QR code) only a camera problem is shown, so
- * the hint never sits over information the player needs.
+ * the hint never sits over information the player needs. A camera that was
+ * unplugged counts as a problem on every screen, because without it nothing
+ * on the screen can be reached.
  *
  * The delays are CSS animation delays rather than timers: the hint mounts the
  * moment the hand disappears and only becomes visible if it stays gone, so a
@@ -27,6 +29,7 @@ export function HandStatusHint({
   const MESSAGES: Partial<Record<TrackerStatus, string>> = {
     denied: h.denied,
     "no-camera": h.noCamera,
+    lost: h.lost,
     error: h.error,
   };
   let icon: React.ReactNode;

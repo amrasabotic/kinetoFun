@@ -14,6 +14,7 @@ const en = {
   hand: {
     denied: "Camera access is blocked, so hand control is off.",
     noCamera: "No camera found. Connect a webcam to control the TV by hand.",
+    lost: "Camera disconnected. Plug it back in.",
     error: "Hand control couldn't start. Restart the TV to try again.",
     starting: "Starting hand control…",
     raise: "Raise your hand to control the TV",
@@ -114,6 +115,7 @@ const sq: typeof en = {
   hand: {
     denied: "Qasja te kamera është e bllokuar, prandaj kontrolli me dorë është i fikur.",
     noCamera: "Nuk u gjet kamerë. Lidh një kamerë për ta kontrolluar televizorin me dorë.",
+    lost: "Kamera u shkëput. Lidhe përsëri.",
     error: "Kontrolli me dorë nuk u nis. Rindiz televizorin për të provuar përsëri.",
     starting: "Po niset kontrolli me dorë…",
     raise: "Ngri dorën për të kontrolluar televizorin",

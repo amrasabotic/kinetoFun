@@ -19,7 +19,9 @@ import { playRewardChime } from "@/lib/rewards/chime";
 import { useTvMode } from "@/features/tv/tv-mode";
 import { useTvGameScale } from "@/features/tv/use-tv-game-scale";
 import { GameBackButton } from "@/components/games/GameBackButton";
+import { CameraLostOverlay } from "@/features/hand-input/CameraLostOverlay";
 import { HandInputProvider } from "@/features/hand-input/HandInputProvider";
+import { useGameCameraGuard } from "@/features/hand-input/useGameCameraGuard";
 import { useI18n } from "@/features/i18n/I18nProvider";
 
 /** How long the end-of-game reward card waits before leaving on its own. */
@@ -224,6 +226,10 @@ function GameLaunchContent() {
     return () => window.removeEventListener("message", onAnswer);
   }, []);
 
+  // The game owns the camera while it runs, so the page cannot see its stream;
+  // the device list is the only signal it has that the camera is gone.
+  const { cameraMissing } = useGameCameraGuard(tv && phase === "playing", frameRef);
+
   // On a TV nobody can operate this screen, so a locked world goes back by itself.
   useEffect(() => {
     if (!tv || lockedCost === null) return;
@@ -403,6 +409,7 @@ function GameLaunchContent() {
         fullscreen
         scale={tvScale}
       />
+      {cameraMissing && <CameraLostOverlay />}
       <RewardToasts queue={toasts} onDismiss={dismissToast} />
     </div>
   );
