@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-// The TV size follows the screen height, so a shorter screen keeps the pairing code in view.
+// The TV size follows the screen height, so a shorter screen keeps the pairing letters in view.
 const WIDTH = { tv: "clamp(160px, 26vh, 300px)", phone: "170px" } as const;
 
 /**

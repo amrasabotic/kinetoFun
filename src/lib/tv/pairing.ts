@@ -2,11 +2,11 @@
 //
 // Two separate secrets are involved, on purpose:
 //
-//   pairing_code  Short (6 chars), shown on the TV and embedded in the QR URL.
-//                 It is a *public* rendezvous identifier, not a credential: it
-//                 only lets an already-authenticated phone attach itself once.
-//                 Safety comes from the 5-minute TTL, single-use pairing, and
-//                 the rate limit on the join endpoint — not from its entropy.
+//   pairing_code  Short (6 chars), embedded in the QR URL. It is a *public*
+//                 rendezvous identifier, not a credential: a signed-in phone
+//                 that knows it must still type the letters the TV shows
+//                 (confirm-code.ts), once, within the 5-minute TTL. Safety
+//                 comes from those letters, not from the code's entropy.
 //
 //   tv secret     256 bits, delivered exactly once when the TV creates the
 //                 session, in an httpOnly cookie that scripts in the page

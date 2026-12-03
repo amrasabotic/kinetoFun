@@ -1,19 +1,22 @@
-// GET /api/tv/session/[code]  → { status } | { status, user: { name } }
+// GET /api/tv/session/[code]  → { status } | { status, confirmCode } | { status, user: { name } }
 //
 // Two callers, two answers:
 //
 //   The TV  presents its secret (cookie, or the legacy x-tv-secret header) and
-//           polls this every two seconds while waiting. Once paired it also
-//           gets the display name for the welcome screen.
+//           polls this every two seconds while waiting, getting the letters it
+//           shows for the phone to type. Once paired it also gets the display
+//           name for the welcome screen.
 //
 //   A phone that has just scanned the QR calls it WITHOUT the secret, only to
 //           learn whether the code is still usable. It gets the bare status,
-//           never the paired user's name, so knowing a code (which is printed
-//           on a TV screen, in a room, possibly on camera) reveals nothing
-//           about whose account is on it.
+//           never the paired user's name nor the letters, so knowing a code
+//           (it is in the QR link, which can be photographed or sent on)
+//           reveals nothing about whose account is on it and is not enough
+//           to connect.
 
 import { NextRequest, NextResponse } from "next/server";
 import { findPairedUserName, touchLastSeen } from "@/lib/data/tv-repository";
+import { tvConfirmCode } from "@/lib/tv/confirm-code";
 import { TV_LIMITS } from "@/lib/tv/limits";
 import {
   acknowledgeTv,
@@ -67,6 +70,12 @@ export async function GET(
       return acknowledgeTv(NextResponse.json({ status, user: { name } }), credential);
     }
 
+    if (status === "waiting") {
+      return acknowledgeTv(
+        NextResponse.json({ status, confirmCode: tvConfirmCode(row.secret_hash) }),
+        credential,
+      );
+    }
     return acknowledgeTv(NextResponse.json({ status }), credential);
   } catch (err) {
     console.error("[api] GET /api/tv/session/[code]:", err);

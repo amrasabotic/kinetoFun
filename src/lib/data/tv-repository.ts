@@ -197,6 +197,17 @@ export async function markEnded(id: string): Promise<void> {
 }
 
 /**
+ * End a code that is still waiting, after too many wrong letters. A phone that
+ * connected a moment earlier keeps its pairing.
+ */
+export async function endWaitingSession(id: string): Promise<void> {
+  await execute(
+    `UPDATE public.tv_sessions SET status = 'ended' WHERE id = $1 AND status = 'waiting'`,
+    [id],
+  );
+}
+
+/**
  * Revoke exactly the auth session that was minted for a TV. Deliberately
  * targeted: the paired user stays signed in everywhere else, including on the
  * phone they paired with.

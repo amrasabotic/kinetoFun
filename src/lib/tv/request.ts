@@ -49,11 +49,14 @@ export async function clearTvSecretCookie(): Promise<void> {
 /**
  * Tell the TV how it was recognised. A unit still presenting its secret as a
  * header gets the cookie set now, which is how it moves off browser storage.
+ * These answers carry the letters or the player's name, so no cache in front
+ * may keep them.
  */
 export async function acknowledgeTv<T extends NextResponse>(
   response: T,
   credential: TvCredential,
 ): Promise<T> {
+  response.headers.set("Cache-Control", "no-store");
   response.headers.set(TV_AUTH_HEADER, credential.via);
   if (credential.via === "header") await setTvSecretCookie(credential.secret);
   return response;

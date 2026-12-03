@@ -2,15 +2,16 @@
 
 // /tvsetup — the screen the Raspberry Pi opens on boot.
 //
-// Creates a temporary pairing session, shows the QR + short code, and polls
-// until a phone authenticates. Works unchanged in a desktop browser, which is
-// how the TV is simulated during development.
+// Creates a temporary pairing session, shows the QR and the letters the phone
+// must type, and polls until a phone authenticates. Works unchanged in a
+// desktop browser, which is how the TV is simulated during development.
 
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoaderCircle, RefreshCw, TriangleAlert, WifiOff } from "lucide-react";
 import { useTvSession } from "@/features/tv/useTvSession";
 import { PairingQr } from "@/components/tv/PairingQr";
+import { ConfirmLetters } from "@/components/tv/ConfirmLetters";
 import { TvButton } from "@/components/tv/TvButton";
 import { TvLogo } from "@/components/tv/TvLogo";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
@@ -34,7 +35,7 @@ function TvSetup() {
   // simulated TV behaves like a single device across reloads.
   const deviceKey = searchParams.get("device");
 
-  const { session, status, reconnecting, error, secondsLeft, regenerate } =
+  const { session, confirmCode, status, reconnecting, error, secondsLeft, regenerate } =
     useTvSession({ deviceKey });
 
   // A phone completed authentication — move to the welcome screen, which
@@ -90,14 +91,17 @@ function TvSetup() {
       </header>
 
       {session && !isPaired ? (
-        <div className="flex flex-col items-center gap-5">
+        <div className="flex flex-col items-center gap-[clamp(0.75rem,2vh,1.25rem)]">
           <PairingQr value={session.joinUrl} size="min(360px, 27vh)" />
 
-          <div className="flex items-baseline gap-5">
-            <p className="text-2xl text-muted-foreground">{w.code}</p>
-            <p className="font-mono text-[clamp(2.5rem,6vh,3.75rem)] font-bold tracking-[0.2em] text-foreground">
-              {session.pairingCode}
-            </p>
+          {/* The letters are not in the QR link, so a phone must be in front
+              of this screen to read them. */}
+          <div className="flex items-center gap-[clamp(1rem,2.2vh,1.75rem)]">
+            <p className="text-2xl text-muted-foreground">{w.typeLetters}</p>
+            <ConfirmLetters
+              code={confirmCode}
+              label={confirmCode ? w.lettersAria([...confirmCode].join(" ")) : w.lettersLoading}
+            />
           </div>
 
           <p className="text-2xl text-muted-foreground" aria-live="polite">

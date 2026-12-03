@@ -1,21 +1,32 @@
-// POST /api/tv/session/[code]/join  → { ok: true, status: "authenticated" }
+// POST /api/tv/session/[code]/join  { confirmCode } → { ok: true, status: "authenticated" }
 //
 // The phone half of pairing. This is the ONLY endpoint that attaches a user to
 // a TV, and it runs entirely on the existing auth system: the caller must
 // already hold a full sign-in (they just logged in or were already signed in).
 // A TV's own sign-in cannot pair further TVs, and admin accounts never pair.
+// The phone must also type the letters the TV shows: they are not in the QR
+// link, so a link sent to someone away from the TV cannot connect it.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAccountUser } from "@/lib/auth/dal";
 import { getSessionPayload } from "@/lib/auth/session";
 import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
-import { markAuthenticated } from "@/lib/data/tv-repository";
+import { endWaitingSession, markAuthenticated } from "@/lib/data/tv-repository";
+import { confirmCodeMatches } from "@/lib/tv/confirm-code";
+import { PAIRING_TTL_MS } from "@/lib/tv/pairing";
 import { EXPIRED_MESSAGE, isTerminal, loadSessionByCode } from "@/lib/tv/request";
 
 export const dynamic = "force-dynamic";
 
 const JOIN_WINDOW_MS = 5 * 60 * 1000;
+
+/** Wrong tries a code survives; the next one ends it. */
+const WRONG_LETTERS_ALLOWED = 4;
+
+function expired(code: "expired" | "too_many_tries" = "expired"): NextResponse {
+  return NextResponse.json({ error: EXPIRED_MESSAGE, code }, { status: 410 });
+}
 
 export async function POST(
   request: NextRequest,
@@ -46,6 +57,15 @@ export async function POST(
   const userGate = rateLimit(`tv-join:user:${user.id}`, 10, JOIN_WINDOW_MS);
   if (!userGate.ok) return tooManyRequests(userGate.retryAfterSec);
 
+  const body = (await request.json().catch(() => null)) as { confirmCode?: unknown } | null;
+  const typed = body?.confirmCode;
+  if (typeof typed !== "string" || typed.trim() === "") {
+    return NextResponse.json(
+      { error: "Type the letters shown on the TV.", code: "letters_required" },
+      { status: 422 },
+    );
+  }
+
   const { code } = await params;
 
   try {
@@ -54,12 +74,7 @@ export async function POST(
 
     const { row, status } = loaded;
 
-    if (isTerminal(status)) {
-      return NextResponse.json(
-        { error: EXPIRED_MESSAGE, code: "expired" },
-        { status: 410 },
-      );
-    }
+    if (isTerminal(status)) return expired();
 
     // Already paired. Same user (a refresh, a double tap, a re-scan) is a no-op
     // success; a different user is refused — taking over a live TV has to be an
@@ -78,15 +93,24 @@ export async function POST(
       );
     }
 
+    if (!confirmCodeMatches(typed, row.secret_hash)) {
+      // Counted per code, across every account and address, so guessing the
+      // letters gets five tries in all before the TV shows a new code.
+      const tries = rateLimit(`tv-confirm:${row.id}`, WRONG_LETTERS_ALLOWED, PAIRING_TTL_MS);
+      if (tries.ok) {
+        return NextResponse.json(
+          { error: "Those letters don't match the TV. Check the TV and try again.", code: "wrong_code" },
+          { status: 422 },
+        );
+      }
+      await endWaitingSession(row.id);
+      return expired("too_many_tries");
+    }
+
     // The guarded UPDATE is the concurrency check: if two phones race the same
     // code, exactly one gets a row back.
     const updated = await markAuthenticated(row.id, user.id, approvingSessionId);
-    if (!updated) {
-      return NextResponse.json(
-        { error: EXPIRED_MESSAGE, code: "expired" },
-        { status: 410 },
-      );
-    }
+    if (!updated) return expired();
 
     return NextResponse.json({ ok: true, status: "authenticated" as const });
   } catch (err) {

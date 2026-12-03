@@ -6,6 +6,7 @@ import {
   cookieSettled,
   MAX_PROBE_FAILURES,
   parseStoredTvSession,
+  parseTvSessionValue,
   type StoredTvSession,
 } from "./stored-session";
 
@@ -39,6 +40,10 @@ describe("parseStoredTvSession", () => {
       JSON.stringify({ ...base, cookieIssuedAt: T0, probeFailures: 2, extra: 1 }),
     );
     expect(parsed).toEqual(base);
+  });
+
+  it("never keeps the letters a create answer carries", () => {
+    expect(parseTvSessionValue({ ...base, confirmCode: "ABCD" })).toEqual(base);
   });
 
   it("ignores malformed migration fields", () => {

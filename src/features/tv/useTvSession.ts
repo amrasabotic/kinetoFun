@@ -62,6 +62,8 @@ function deviceKeyForSession(explicit?: string | null): string {
 
 export interface TvSessionState {
   session: StoredTvSession | null;
+  /** Letters the phone must type; only the TV gets them, and they are never stored. */
+  confirmCode: string | null;
   status: TvSessionView | "starting";
   /** Display name of the paired user, once the TV is allowed to see it. */
   userName: string | null;
@@ -79,6 +81,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
   const { deviceKey } = options;
 
   const [session, setSession] = useState<StoredTvSession | null>(null);
+  const [confirmCode, setConfirmCode] = useState<string | null>(null);
   const [status, setStatus] = useState<TvSessionView | "starting">("starting");
   const [userName, setUserName] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
@@ -93,6 +96,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
   const regenerate = useCallback(() => {
     clearStoredTvSession();
     setSession(null);
+    setConfirmCode(null);
     setUserName(null);
     setStatus("starting");
     setError(null);
@@ -122,7 +126,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
     };
 
     /** Ask the server for a brand-new pairing session. */
-    async function create(): Promise<StoredTvSession> {
+    async function create(): Promise<{ created: StoredTvSession; letters: string | null }> {
       const response = await fetch("/api/tv/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -138,10 +142,13 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
         throw await requestError(response, { permanent: refused });
       }
 
-      const created = parseTvSessionValue(await response.json().catch(() => null));
+      const json = (await response.json().catch(() => null)) as { confirmCode?: unknown } | null;
+      // The stored copy keeps only what a reload needs; the letters are
+      // fetched again by the first poll after one.
+      const created = parseTvSessionValue(json);
       if (!created) throw new TvRequestError(UNREACHABLE_MESSAGE);
       storeTvSession(created);
-      return created;
+      return { created, letters: typeof json?.confirmCode === "string" ? json.confirmCode : null };
     }
 
     async function tick(): Promise<void> {
@@ -149,9 +156,11 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
 
       try {
         if (!current) {
-          current = await create();
+          const { created, letters } = await create();
+          current = created;
           if (cancelled) return;
           setSession(current);
+          setConfirmCode(letters);
           setStatus("waiting");
         }
 
@@ -172,6 +181,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
         const body = (await response.json().catch(() => ({}))) as {
           status?: TvSessionView;
           user?: { name?: string };
+          confirmCode?: string;
         };
         let next = response.status === 404 ? "not_found" : body.status;
         if (!next) throw new TvRequestError(UNREACHABLE_MESSAGE);
@@ -194,6 +204,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
           clearStoredTvSession();
           current = null;
           setSession(null);
+          setConfirmCode(null);
           setUserName(null);
           setStatus("starting");
           // An ordinary expiry starts over at once; codes that keep dying
@@ -208,6 +219,7 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
         // first poll confirms it is still usable.
         setSession(current);
         setStatus(next);
+        if (typeof body.confirmCode === "string") setConfirmCode(body.confirmCode);
         if (body.user?.name) setUserName(body.user.name);
 
         // Paired — the page navigates away; stop polling.
@@ -253,5 +265,5 @@ export function useTvSession(options: { deviceKey?: string | null } = {}): TvSes
     ? Math.max(0, Math.ceil((new Date(session.expiresAt).getTime() - now) / 1000))
     : 0;
 
-  return { session, status, userName, reconnecting, error, secondsLeft, regenerate };
+  return { session, confirmCode, status, userName, reconnecting, error, secondsLeft, regenerate };
 }

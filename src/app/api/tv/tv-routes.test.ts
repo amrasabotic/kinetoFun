@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { hashTvSecret } from "@/lib/tv/pairing";
+import { tvConfirmCode } from "@/lib/tv/confirm-code";
 import type { AuthUser, UserRecord } from "@/types/auth";
 import type { TvSessionWithDevice } from "@/lib/data/tv-repository";
 
@@ -16,6 +17,7 @@ const state = vi.hoisted(() => ({
   calls: [] as string[],
   created: [] as { scope?: string; maxAgeSeconds?: number }[],
   cookiesSet: [] as { name: string; value: string }[],
+  createdSecretHash: null as string | null,
 }));
 
 vi.mock("@/lib/auth/dal", () => ({
@@ -48,6 +50,17 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/data/tv-repository", () => ({
   findByCode: async () => state.row,
   expireIfStale: async (row: TvSessionWithDevice) => row.status,
+  findOrCreateDevice: async () => ({ id: "dev-1", status: "active" }),
+  createTvSession: async (input: { secretHash: string }) => {
+    state.createdSecretHash = input.secretHash;
+    return { id: "row-2", pairing_code: "XYZ789", expires_at: "2999-01-01T00:00:00Z" };
+  },
+  endPreviousWaitingSession: async () => {},
+  touchLastSeen: async () => {},
+  findPairedUserName: async () => "Pat",
+  endWaitingSession: async (id: string) => {
+    state.calls.push(`endWaiting:${id}`);
+  },
   markAuthenticated: async (id: string, userId: string, sid: string) => {
     state.calls.push(`markAuthenticated:${id}:${userId}:${sid}`);
     return state.row;
@@ -67,9 +80,13 @@ vi.mock("@/lib/data/tv-repository", () => ({
   },
 }));
 
+vi.stubEnv("JWT_SECRET", "test-secret-test-secret-test-secret-32");
+
 const CODE = "ABC234";
 const SECRET = "tv-secret-value";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const LETTERS = tvConfirmCode(hashTvSecret(SECRET));
+const WRONG = [...LETTERS].map((ch) => (ch === "A" ? "B" : "A")).join("");
 
 function record(role: UserRecord["role"] = "user"): UserRecord {
   return { id: "u1", email: "p@example.com", password_hash: "x", name: "Pat", role, created_at: "2026-01-01T00:00:00Z" };
@@ -107,17 +124,31 @@ function tvRequest(path: string): NextRequest {
   });
 }
 
-function phoneRequest(): NextRequest {
+/** A phone's join request; `body` null sends none. */
+function phoneRequest(body: object | null = { confirmCode: LETTERS }): NextRequest {
   return new NextRequest(`http://localhost/api/tv/session/${CODE}/join`, {
     method: "POST",
-    headers: { "x-forwarded-for": "203.0.113.30" },
+    headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.30" },
+    body: body === null ? undefined : JSON.stringify(body),
   });
 }
 
 async function routes() {
   vi.resetModules();
-  const [join, claim] = await Promise.all([import("./session/[code]/join/route"), import("./session/[code]/claim/route")]);
-  return { join: join.POST, claim: claim.POST };
+  const [join, claim, create, poll] = await Promise.all([
+    import("./session/[code]/join/route"),
+    import("./session/[code]/claim/route"),
+    import("./session/route"),
+    import("./session/[code]/route"),
+  ]);
+  return { join: join.POST, claim: claim.POST, create: create.POST, poll: poll.GET };
+}
+
+function pollRequest(credential: "cookie" | "header" | "none"): NextRequest {
+  const headers: Record<string, string> = { "x-forwarded-for": "203.0.113.40" };
+  if (credential === "cookie") headers.cookie = `kf_tv_secret=${SECRET}`;
+  if (credential === "header") headers["x-tv-secret"] = SECRET;
+  return new NextRequest(`http://localhost/api/tv/session/${CODE}`, { headers });
 }
 
 beforeEach(() => {
@@ -129,6 +160,45 @@ beforeEach(() => {
   state.calls = [];
   state.created = [];
   state.cookiesSet = [];
+  state.createdSecretHash = null;
+});
+
+describe("where the letters go", () => {
+  it("are in the TV's create answer, matching its secret, and never cached", async () => {
+    const { create } = await routes();
+    const res = await create(new NextRequest("http://localhost/api/tv/session", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.41" },
+      body: JSON.stringify({ deviceKey: "KF-TV-001" }),
+    }));
+    expect(res.status).toBe(201);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await res.json();
+    expect(body.confirmCode).toBe(tvConfirmCode(state.createdSecretHash!));
+    expect(body.joinUrl).toMatch(/\/tv\/join\/XYZ789$/);
+  });
+
+  it("are in the TV's own poll while waiting, by cookie or by the older header", async () => {
+    state.row = waiting();
+    const { poll } = await routes();
+    for (const credential of ["cookie", "header"] as const) {
+      const res = await poll(pollRequest(credential), params);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(await res.json()).toEqual({ status: "waiting", confirmCode: LETTERS });
+    }
+  });
+
+  it("are never in the answer to a phone or anyone without the secret", async () => {
+    state.row = waiting();
+    const { poll } = await routes();
+    expect(await (await poll(pollRequest("none"), params)).json()).toEqual({ status: "waiting" });
+  });
+
+  it("are gone once the TV is paired", async () => {
+    state.row = pairing();
+    const { poll } = await routes();
+    expect(await (await poll(pollRequest("cookie"), params)).json()).toEqual({ status: "ready", user: { name: "Pat" } });
+  });
 });
 
 describe("join", () => {
@@ -152,12 +222,49 @@ describe("join", () => {
     expect(state.calls).toEqual([]);
   });
 
-  it("approves a waiting code with the phone's own sign-in", async () => {
+  it("approves a waiting code with the letters on the TV and the phone's own sign-in", async () => {
     state.row = waiting();
     state.accountUser = authUser();
     const { join } = await routes();
-    expect((await join(phoneRequest(), params)).status).toBe(200);
+    expect((await join(phoneRequest({ confirmCode: ` ${LETTERS.toLowerCase()} ` }), params)).status).toBe(200);
     expect(state.calls).toEqual(["markAuthenticated:row-1:u1:phone-sid"]);
+  });
+
+  it("asks for the letters before touching the code", async () => {
+    state.row = waiting();
+    state.accountUser = authUser();
+    const { join } = await routes();
+    for (const body of [null, {}, { confirmCode: "" }, { confirmCode: "   " }, { confirmCode: 1234 }, { confirmCode: null }]) {
+      const res = await join(phoneRequest(body), params);
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({ code: "letters_required" });
+    }
+    expect(state.calls).toEqual([]);
+  });
+
+  it("ends the code on the fifth wrong try", async () => {
+    state.row = waiting();
+    state.accountUser = authUser();
+    const { join } = await routes();
+    for (let i = 0; i < 4; i++) {
+      const res = await join(phoneRequest({ confirmCode: WRONG }), params);
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({ code: "wrong_code" });
+    }
+    expect(state.calls).toEqual([]);
+    const fifth = await join(phoneRequest({ confirmCode: WRONG }), params);
+    expect(fifth.status).toBe(410);
+    expect(await fifth.json()).toMatchObject({ code: "too_many_tries" });
+    // Only a code still waiting is ended, so a pairing that won the race stays.
+    expect(state.calls).toEqual(["endWaiting:row-1"]);
+  });
+
+  it("lets the paired account repeat its join without the letters being checked again", async () => {
+    state.row = pairing({ status: "authenticated" });
+    state.accountUser = authUser();
+    const { join } = await routes();
+    expect((await join(phoneRequest({ confirmCode: WRONG }), params)).status).toBe(200);
+    expect(state.calls).toEqual([]);
   });
 
   it("limits one account to ten tries in five minutes", async () => {
