@@ -61,9 +61,9 @@
   <canvas id="main-canvas"></canvas>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/control_utils-0.6.1675466023/control_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 
 <script>
 // ── Sizing ──────────────────────────────────────────────────────────────────
@@ -792,7 +792,7 @@ async function init() {
   setLoading('Loading model…', 20);
 
   const hands = new Hands({
-    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+    locateFile: f => `/mediapipe/hands-0.4.1675469240/${f}`
   });
   hands.setOptions({
     maxNumHands: 2,

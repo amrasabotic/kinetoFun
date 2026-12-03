@@ -109,7 +109,7 @@ html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-fam
 
 <div id="cursor"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 <script>
 // ════════════════════════════
 //   BLOCK BLAST GAME ENGINE
@@ -488,7 +488,7 @@ async function initCamera(){
     document.getElementById('camTxt').textContent='Live';
     badge.innerHTML='✋ Ready — show your hand!';
 
-    const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+    const hands=new Hands({locateFile:f=>`/mediapipe/hands-0.4.1675469240/${f}`});
     hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.7,minTrackingConfidence:0.65});
     hands.onResults(onHandResults);
 

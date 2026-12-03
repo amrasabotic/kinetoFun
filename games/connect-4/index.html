@@ -173,9 +173,9 @@ body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/drawing_utils-0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
 <script>
 const COLS=7,ROWS=6;
 let board=[],cur=1,gameOver=false,started=false,hovCol=3;
@@ -469,7 +469,7 @@ async function initMP(){
     // 640x480 so a hand a few metres from a TV is still big enough to detect.
     const stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
     video.srcObject=stream;
-    const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+    const hands=new Hands({locateFile:f=>`/mediapipe/hands-0.4.1675469240/${f}`});
     hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.72,minTrackingConfidence:.65});
     hands.onResults(onResults);
     const camera=new Camera(video,{onFrame:async()=>{await hands.send({image:video});},width:640,height:480});

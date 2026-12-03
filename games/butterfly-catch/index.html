@@ -111,9 +111,9 @@
   <div id="pinch-hint">🤏 Pinch to catch!</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/drawing_utils-0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 
 <script>
 // ════════════════════════════════════════════════════════════
@@ -697,7 +697,7 @@ async function initMediaPipe() {
   setProgress(35, 'Loading hand detection model…');
 
   const hands = new Hands({
-    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+    locateFile: f => `/mediapipe/hands-0.4.1675469240/${f}`
   });
   hands.setOptions({
     maxNumHands: 1,

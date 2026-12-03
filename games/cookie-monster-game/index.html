@@ -50,8 +50,8 @@
   <div id="hand-debug"></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js"></script>
 <script>
 /* ─── Canvas setup ─────────────────────────────────────── */
 const canvas = document.getElementById('game-canvas');
@@ -660,7 +660,7 @@ async function initTracking() {
     await hiddenVideo.play();
 
     const hands = new Hands({
-      locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+      locateFile: f => `/mediapipe/hands-0.4.1675469240/${f}`
     });
     hands.setOptions({
       maxNumHands: 1,
