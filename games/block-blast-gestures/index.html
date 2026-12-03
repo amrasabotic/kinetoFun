@@ -322,7 +322,7 @@ html,body{
 <!-- global hand cursor -->
 <div id="cursor"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 <script>
 // ═══════════════════════════════════════════════════════
 //   TETRIS ENGINE
@@ -811,7 +811,7 @@ async function initCamera(){
     badge.innerHTML='✋&nbsp; Ready — show your hand!';
 
     const hands=new Hands({
-      locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+      locateFile:f=>`/mediapipe/hands-0.4.1675469240/${f}`
     });
     hands.setOptions({
       maxNumHands:1,

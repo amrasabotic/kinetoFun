@@ -119,8 +119,8 @@ body {
   <div id="statusBar">starting…</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 
 <script>
 const W = 900, H = 600;
@@ -572,7 +572,7 @@ function initHandTracking() {
   loadMsg.textContent = 'Setting up hand tracking…';
 
   const hands = new Hands({ locateFile: file =>
-    `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    `/mediapipe/hands-0.4.1675469240/${file}`
   });
 
   hands.setOptions({
