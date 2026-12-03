@@ -9,6 +9,7 @@ import {
   isDbConfigured,
 } from "./repositories/pg-user-repository";
 import { LocalUserRepository } from "./repositories/local-user-repository";
+import { assertDatabaseConfiguredForProduction } from "@/lib/db/server";
 
 /** Fields needed to create a user. The hash is computed before it gets here. */
 export interface NewUser {
@@ -43,6 +44,7 @@ let cached: UserRepository | null = null;
 /** Get the active user repository (memoized). */
 export function getUserRepository(): UserRepository {
   if (cached) return cached;
+  if (!isDbConfigured()) assertDatabaseConfiguredForProduction();
   cached = isDbConfigured()
     ? new PgUserRepository()
     : new LocalUserRepository();

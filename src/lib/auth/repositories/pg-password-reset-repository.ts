@@ -52,4 +52,12 @@ export class PgPasswordResetRepository implements PasswordResetRepository {
       [tokenHash],
     );
   }
+
+  async invalidateForUser(userId: string): Promise<void> {
+    await execute(
+      `UPDATE public.password_reset_tokens SET used_at = now()
+       WHERE user_id = $1 AND used_at IS NULL`,
+      [userId],
+    );
+  }
 }

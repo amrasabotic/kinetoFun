@@ -8,6 +8,7 @@ import {
   isDbConfigured,
 } from "./repositories/pg-password-reset-repository";
 import { LocalPasswordResetRepository } from "./repositories/local-password-reset-repository";
+import { assertDatabaseConfiguredForProduction } from "@/lib/db/server";
 
 /** A persisted reset token, as needed for the validity check. */
 export interface PasswordResetTokenRecord {
@@ -29,6 +30,8 @@ export interface PasswordResetRepository {
   /** Returns the token row if it exists, is unused, and has not expired. */
   findValid(tokenHash: string): Promise<PasswordResetTokenRecord | null>;
   markUsed(tokenHash: string): Promise<void>;
+  /** Marks every unused token of the user as used, so older links stop working. */
+  invalidateForUser(userId: string): Promise<void>;
 }
 
 let cached: PasswordResetRepository | null = null;
@@ -36,6 +39,7 @@ let cached: PasswordResetRepository | null = null;
 /** Get the active password-reset-token repository (memoized). */
 export function getPasswordResetRepository(): PasswordResetRepository {
   if (cached) return cached;
+  if (!isDbConfigured()) assertDatabaseConfiguredForProduction();
   cached = isDbConfigured()
     ? new PgPasswordResetRepository()
     : new LocalPasswordResetRepository();

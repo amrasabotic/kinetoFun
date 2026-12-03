@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { getAdminUser } from "@/lib/auth/admin";
 import { listAllUsers } from "@/lib/data/admin-repository";
+import { maskEmail } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,14 @@ export async function GET() {
   }
 
   try {
-    return NextResponse.json({ users: await listAllUsers() });
+    const users = await listAllUsers();
+    // Only a superadmin sees full email addresses.
+    return NextResponse.json({
+      users:
+        admin.role === "superadmin"
+          ? users
+          : users.map((u) => ({ ...u, email: maskEmail(u.email) })),
+    });
   } catch (err) {
     console.error("[api] GET /api/admin/users:", err);
     return NextResponse.json({ error: "Failed to load users." }, { status: 500 });

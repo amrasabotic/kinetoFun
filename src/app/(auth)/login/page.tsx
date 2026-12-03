@@ -9,12 +9,8 @@ import { AuthRequestError } from "@/services/auth.service";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
 import { cn } from "@/lib/utils";
+import { safeNextPath } from "@/lib/http/safe-next";
 import { useI18n } from "@/features/i18n/I18nProvider";
-
-/** Only allow relative, in-app redirect targets (no open redirects). */
-function safeNext(raw: string | null): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
-}
 
 function LoginForm() {
   const router = useRouter();
@@ -37,7 +33,7 @@ function LoginForm() {
       const next =
         user.role === "superadmin"
           ? "/superadmin/dashboard"
-          : safeNext(searchParams.get("next"));
+          : safeNextPath(searchParams.get("next"));
       router.replace(next);
       router.refresh();
     } catch (err) {

@@ -1,5 +1,5 @@
--- Run this as the RDS master user (postgres / table owner), NOT as kintofun_user.
--- Connection: host sis-fma.ccul0nt3fjm0.eu-central-1.rds.amazonaws.com, db kinetofun
+-- Run this as the database owner, NOT as the application role.
+-- Usage: psql -v app_role=<app role> -f supabase/fix-rds-grants.sql
 --
 -- Supabase schema shipped with RLS enabled and zero policies. That locked the
 -- anon key there; against a normal Postgres role it blocks ALL writes.
@@ -23,18 +23,18 @@ DO $$ BEGIN
   ALTER TABLE public.sessions DISABLE ROW LEVEL SECURITY;
 EXCEPTION WHEN undefined_table THEN NULL; END $$;
 
-GRANT USAGE ON SCHEMA public TO kintofun_user;
+GRANT USAGE ON SCHEMA public TO :"app_role";
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO kintofun_user;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kintofun_user;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO kintofun_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_role";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_role";
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO :"app_role";
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kintofun_user;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_role";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO kintofun_user;
+  GRANT USAGE, SELECT ON SEQUENCES TO :"app_role";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT EXECUTE ON FUNCTIONS TO kintofun_user;
+  GRANT EXECUTE ON FUNCTIONS TO :"app_role";
 
 INSERT INTO public.platform_settings (id) VALUES (1)
 ON CONFLICT (id) DO NOTHING;

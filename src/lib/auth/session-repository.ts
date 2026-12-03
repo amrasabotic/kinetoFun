@@ -8,6 +8,7 @@ import {
   isDbConfigured,
 } from "./repositories/pg-session-repository";
 import { LocalSessionRepository } from "./repositories/local-session-repository";
+import { assertDatabaseConfiguredForProduction } from "@/lib/db/server";
 
 /** A persisted session, as needed for the validity check. */
 export interface SessionRecord {
@@ -38,6 +39,7 @@ let cached: SessionRepository | null = null;
 /** Get the active session repository (memoized). */
 export function getSessionRepository(): SessionRepository {
   if (cached) return cached;
+  if (!isDbConfigured()) assertDatabaseConfiguredForProduction();
   cached = isDbConfigured()
     ? new PgSessionRepository()
     : new LocalSessionRepository();

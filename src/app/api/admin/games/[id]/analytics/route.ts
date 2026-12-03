@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminUser } from "@/lib/auth/admin";
 import { getGameAnalytics } from "@/lib/data/admin-repository";
+import { intParam } from "@/lib/http/int-param";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +15,11 @@ export async function GET(
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id } = await params;
-  const days = Math.min(
-    Number(request.nextUrl.searchParams.get("days") ?? "30"),
-    90,
-  );
+  const days = intParam(request.nextUrl.searchParams.get("days"), {
+    fallback: 30,
+    min: 1,
+    max: 90,
+  });
 
   try {
     return NextResponse.json(await getGameAnalytics(id, days));

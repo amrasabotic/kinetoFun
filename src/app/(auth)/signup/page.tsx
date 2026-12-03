@@ -9,12 +9,8 @@ import { AuthRequestError } from "@/services/auth.service";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
 import { cn } from "@/lib/utils";
+import { safeNextPath } from "@/lib/http/safe-next";
 import { useI18n } from "@/features/i18n/I18nProvider";
-
-/** Only allow relative, in-app redirect targets (no open redirects). */
-function safeNext(raw: string | null): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
-}
 
 function SignupForm() {
   const router = useRouter();
@@ -36,7 +32,7 @@ function SignupForm() {
     setPending(true);
     try {
       await signup(displayName, email, password);
-      router.replace(safeNext(searchParams.get("next")));
+      router.replace(safeNextPath(searchParams.get("next")));
       router.refresh();
     } catch (err) {
       if (err instanceof AuthRequestError) {

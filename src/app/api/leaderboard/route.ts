@@ -6,13 +6,14 @@ import {
   listLeaderboardForGame,
   listGlobalLeaderboard,
 } from "@/lib/data/scores-repository";
+import { intParam } from "@/lib/http/int-param";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const gameId = searchParams.get("gameId") ?? null;
-  const limit = Math.min(Number(searchParams.get("limit") ?? "10"), 50);
+  const limit = intParam(searchParams.get("limit"), { fallback: 10, min: 1, max: 50 });
 
   try {
     const entries = gameId

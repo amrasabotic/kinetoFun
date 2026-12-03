@@ -9,6 +9,15 @@ import { isDbConfigured, query, queryOne } from "@/lib/db/server";
 
 export { isDbConfigured as isSupabaseConfigured, isDbConfigured };
 
+const UPDATABLE_COLUMNS: ReadonlySet<string> = new Set([
+  "name",
+  "username",
+  "bio",
+  "avatar_color",
+  "large_text",
+  "reduce_motion",
+]);
+
 export class PgUserRepository implements UserRepository {
   async findByEmail(email: string): Promise<UserRecord | null> {
     const row = await queryOne<UserRecord>(
@@ -52,6 +61,10 @@ export class PgUserRepository implements UserRepository {
     const values: unknown[] = [];
     let i = 1;
     for (const [key, value] of Object.entries(updates)) {
+      // Column names are interpolated into the statement, so only these may pass.
+      if (!UPDATABLE_COLUMNS.has(key)) {
+        throw new Error(`[db] update user: column not allowed: ${key}`);
+      }
       if (value === undefined) continue;
       fields.push(`${key} = $${i++}`);
       values.push(value);

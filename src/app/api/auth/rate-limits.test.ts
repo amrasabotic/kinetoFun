@@ -58,6 +58,7 @@ vi.mock("@/lib/auth/password-reset-repository", () => ({
     markUsed: async (tokenHash: string) => {
       state.resetTokens.delete(tokenHash);
     },
+    invalidateForUser: async () => {},
   }),
 }));
 

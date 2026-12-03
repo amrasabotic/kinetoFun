@@ -3,7 +3,13 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSuperAdminUser } from "@/lib/auth/admin";
-import { updateUserRole, setUserActive, deleteUser } from "@/lib/data/admin-repository";
+import {
+  updateUserRole,
+  setUserActive,
+  deleteUser,
+  LastSuperadminError,
+} from "@/lib/data/admin-repository";
+import { endTvPairingsForUser } from "@/lib/data/tv-repository";
 import { recordAudit } from "@/lib/data/audit-repository";
 import { z } from "zod";
 
@@ -50,6 +56,13 @@ export async function PATCH(
   try {
     if ("role" in parsed.data) {
       const user = await updateUserRole(id, parsed.data.role);
+      // Admins cannot use a TV, so an account promoted to admin loses its pairings
+      // and the TV sign-ins that came with them.
+      if (user.role !== "user") {
+        await endTvPairingsForUser(id).catch((err) => {
+          console.error("[api] PATCH /api/admin/users/[id]: ending TV pairings failed:", err);
+        });
+      }
       void recordAudit({
         adminId: admin.id,
         adminName: admin.name,
@@ -72,6 +85,9 @@ export async function PATCH(
       return NextResponse.json({ user });
     }
   } catch (err) {
+    if (err instanceof LastSuperadminError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
     console.error("[api] PATCH /api/admin/users/[id]:", err);
     return NextResponse.json({ error: "Failed to update user." }, { status: 500 });
   }
@@ -108,6 +124,9 @@ export async function DELETE(
     });
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if (err instanceof LastSuperadminError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
     console.error("[api] DELETE /api/admin/users/[id]:", err);
     return NextResponse.json({ error: "Failed to delete user." }, { status: 500 });
   }

@@ -4,6 +4,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminUser } from "@/lib/auth/admin";
 import { listAuditLogs, getAuditSummary } from "@/lib/data/audit-repository";
+import { intParam } from "@/lib/http/int-param";
+import { maskEmail } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,8 @@ export async function GET(request: NextRequest) {
   const from = sp.get("from") ?? undefined;
   const to = sp.get("to") ?? undefined;
   const search = sp.get("search")?.trim() || undefined;
-  const limit = sp.get("limit") ? Math.min(Number(sp.get("limit")), 200) : 50;
-  const pageNum = sp.get("page") ? Math.max(1, Number(sp.get("page"))) : 1;
+  const limit = intParam(sp.get("limit"), { fallback: 50, min: 1, max: 200 });
+  const pageNum = intParam(sp.get("page"), { fallback: 1, min: 1, max: 10000 });
   const offset = (pageNum - 1) * limit;
 
   const validEntity =
@@ -32,7 +34,16 @@ export async function GET(request: NextRequest) {
       getAuditSummary(),
     ]);
     const totalPages = Math.max(1, Math.ceil(result.total / limit));
-    return NextResponse.json({ ...result, page: pageNum, totalPages, summary });
+    // Only a superadmin sees full email addresses.
+    const logs =
+      admin.role === "superadmin"
+        ? result.logs
+        : result.logs.map((log) =>
+            typeof log.details.email === "string"
+              ? { ...log, details: { ...log.details, email: maskEmail(log.details.email) } }
+              : log,
+          );
+    return NextResponse.json({ ...result, logs, page: pageNum, totalPages, summary });
   } catch (err) {
     console.error("[api] GET /api/admin/audit-logs:", err);
     return NextResponse.json({ error: "Failed to load audit logs." }, { status: 500 });

@@ -37,6 +37,7 @@ src/app/(app)/games/games/
 # misc
 .DS_Store
 *.pem
+!/certs/rds-global-bundle.pem
 
 # local auth data store (dev fallback when Supabase isn't configured)
 /.data

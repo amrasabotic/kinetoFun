@@ -12,7 +12,6 @@ const SQ: Record<string, string> = {
   "Couldn't reach KinetoFun.": "Nuk u arrit lidhja me KinetoFun.",
   "Couldn't sign out of every device. Please try again.": "Dalja nga të gjitha pajisjet nuk u krye. Provo përsëri.",
   "Cover storage base URL is misconfigured.": "Adresa bazë e ruajtjes së kopertinave është konfiguruar gabim.",
-  "Cover storage credentials are not configured.": "Kredencialet e ruajtjes së kopertinave nuk janë konfiguruar.",
   "Cover storage is not configured.": "Ruajtja e kopertinave nuk është konfiguruar.",
   "Display name cannot be empty.": "Emri i shfaqur nuk mund të jetë bosh.",
   "Display name is too long (max 100 chars).": "Emri i shfaqur është shumë i gjatë (maksimumi 100 karaktere).",
@@ -130,6 +129,8 @@ const SQ: Record<string, string> = {
   "Password must include at least one number.": "Fjalëkalimi duhet të përmbajë të paktën një numër.",
   "Password is required.": "Fjalëkalimi është i detyrueshëm.",
   "Missing reset token.": "Mungon kodi i rivendosjes.",
+  "Admin passwords must be at least 12 characters.": "Fjalëkalimet e administratorëve duhet të kenë të paktën 12 karaktere.",
+  "At least one active superadmin must remain.": "Duhet të mbetet të paktën një superadministrator aktiv.",
 };
 
 const SQ_PATTERNS: [RegExp, (...groups: string[]) => string][] = [

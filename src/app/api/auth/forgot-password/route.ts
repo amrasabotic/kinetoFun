@@ -64,7 +64,10 @@ export async function POST(request: Request) {
       const tokenHash = createHash("sha256").update(rawToken).digest("hex");
       const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString();
 
-      await getPasswordResetRepository().create({
+      const resetRepo = getPasswordResetRepository();
+      // Only the newest link works.
+      await resetRepo.invalidateForUser(user.id);
+      await resetRepo.create({
         userId: user.id,
         tokenHash,
         expiresAt,

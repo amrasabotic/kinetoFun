@@ -55,4 +55,12 @@ export class LocalPasswordResetRepository implements PasswordResetRepository {
     rows[idx] = { ...rows[idx], usedAt: new Date().toISOString() };
     await writeAll(rows);
   }
+
+  async invalidateForUser(userId: string): Promise<void> {
+    const rows = await readAll();
+    const now = new Date().toISOString();
+    await writeAll(
+      rows.map((r) => (r.userId === userId && !r.usedAt ? { ...r, usedAt: now } : r)),
+    );
+  }
 }

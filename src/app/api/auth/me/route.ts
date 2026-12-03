@@ -17,6 +17,7 @@ import { rateLimit } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import type { AuthError, AuthSuccess, CurrentUserResponse } from "@/types/auth";
 import { isAvatarColor } from "@/lib/avatar-colors";
+import { deleteUser, LastSuperadminError } from "@/lib/data/admin-repository";
 
 // Always evaluated at request time (reads the session cookie); never cached.
 export const dynamic = "force-dynamic";
@@ -184,10 +185,16 @@ export async function DELETE(req: Request) {
       );
     }
 
-    await repo.deleteAccount(user.id);
+    // A superadmin goes through the guarded delete, so the last active one
+    // cannot remove itself.
+    if (user.role === "superadmin") await deleteUser(user.id);
+    else await repo.deleteAccount(user.id);
     await destroySession();
     return NextResponse.json({ ok: true });
   } catch (err) {
+    if (err instanceof LastSuperadminError) {
+      return NextResponse.json({ error: err.message } satisfies AuthError, { status: 409 });
+    }
     console.error("Failed to delete account:", err);
     return NextResponse.json(
       { error: "Failed to delete account." } satisfies AuthError,

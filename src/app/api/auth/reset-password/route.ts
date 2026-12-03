@@ -12,6 +12,8 @@ import { loginEmailLimitKey } from "@/lib/auth/login-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import type { AuthError } from "@/types/auth";
 
+const ADMIN_PASSWORD_MIN_LENGTH = 12;
+
 export async function POST(request: Request) {
   const ip = clientIp(request);
 
@@ -58,9 +60,24 @@ export async function POST(request: Request) {
     // Loaded before anything changes, so a failed lookup cannot turn a
     // completed reset into an error answer.
     const user = await users.findById(record.userId);
+
+    // Checked before the token is spent, so the owner can retry the same link.
+    if (
+      user &&
+      (user.role === "admin" || user.role === "superadmin") &&
+      password.length < ADMIN_PASSWORD_MIN_LENGTH
+    ) {
+      return NextResponse.json(
+        { error: "Admin passwords must be at least 12 characters." } satisfies AuthError,
+        { status: 400 },
+      );
+    }
+
     const passwordHash = await hashPassword(password);
     await users.updatePassword(record.userId, passwordHash);
     await resetRepo.markUsed(tokenHash);
+    // Any other link issued earlier must not outlive this reset.
+    await resetRepo.invalidateForUser(record.userId);
 
     // A password reset is a strong signal the old credentials may be
     // compromised — sign out every existing session, same as "logout everywhere".

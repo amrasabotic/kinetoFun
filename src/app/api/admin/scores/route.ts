@@ -10,6 +10,7 @@ import {
   deleteAllScoresForGame,
 } from "@/lib/data/admin-repository";
 import { recordAudit } from "@/lib/data/audit-repository";
+import { intParam } from "@/lib/http/int-param";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,8 @@ export async function GET(request: NextRequest) {
     }
 
     // Paginated leaderboard
-    const page = Math.max(1, Number(sp.get("page") ?? "1"));
-    const limit = Math.min(Number(sp.get("limit") ?? "20"), 100);
+    const page = intParam(sp.get("page"), { fallback: 1, min: 1, max: 10000 });
+    const limit = intParam(sp.get("limit"), { fallback: 20, min: 1, max: 100 });
     return NextResponse.json(await getAdminLeaderboard(gameId, page, limit));
   } catch (err) {
     console.error("[api] GET /api/admin/scores:", err);

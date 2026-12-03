@@ -4,15 +4,18 @@ import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getAdminUser } from "@/lib/auth/admin";
+import { sniffImageType, type ImageType } from "@/lib/media/image-type";
 
 export const dynamic = "force-dynamic";
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const EXTENSIONS: Record<string, string> = {
+// Room for the multipart framing around a file of MAX_BYTES.
+const MAX_REQUEST_BYTES = MAX_BYTES + 64 * 1024;
+const EXTENSIONS: Record<ImageType, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
-  "image/webp": "webp",
   "image/gif": "gif",
+  "image/webp": "webp",
 };
 
 export async function POST(request: NextRequest) {
@@ -31,40 +34,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Cover storage base URL is misconfigured." }, { status: 503 });
   }
 
+  const region = process.env.AWS_REGION;
+  if (!region) {
+    return NextResponse.json({ error: "Cover storage is not configured." }, { status: 503 });
+  }
+
+  // Refused from the header alone, before the body is read into memory.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ error: "Image must be 5MB or smaller." }, { status: 413 });
+  }
+
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "No file uploaded." }, { status: 400 });
   }
-
-  const ext = EXTENSIONS[file.type];
-  if (!ext) {
-    return NextResponse.json({ error: "Use a PNG, JPG, WEBP or GIF image." }, { status: 422 });
-  }
   if (file.size > MAX_BYTES) {
     return NextResponse.json({ error: "Image must be 5MB or smaller." }, { status: 413 });
   }
 
-  const region = process.env.AWS_REGION;
-  const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
-  if (!region || !accessKeyId || !secretAccessKey) {
-    return NextResponse.json({ error: "Cover storage credentials are not configured." }, { status: 503 });
+  // The stored type comes from the bytes, never from the client's claim.
+  const body = Buffer.from(await file.arrayBuffer());
+  const imageType = sniffImageType(body);
+  if (!imageType) {
+    return NextResponse.json({ error: "Use a PNG, JPG, WEBP or GIF image." }, { status: 422 });
   }
 
-  const key = `game-covers/${randomUUID()}.${ext}`;
-  const s3 = new S3Client({
-    region,
-    credentials: { accessKeyId, secretAccessKey },
-  });
+  const key = `game-covers/${randomUUID()}.${EXTENSIONS[imageType]}`;
+  // Credentials come from the SDK's default chain (environment or instance role).
+  const s3 = new S3Client({ region });
 
   try {
     await s3.send(
       new PutObjectCommand({
         Bucket: bucket,
         Key: key,
-        Body: Buffer.from(await file.arrayBuffer()),
-        ContentType: file.type,
+        Body: body,
+        ContentType: imageType,
         CacheControl: "public, max-age=31536000, immutable",
       }),
     );

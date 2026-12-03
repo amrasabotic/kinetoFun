@@ -47,6 +47,13 @@ export function playersLabel(players: GamePlayers, locale: Locale = DEFAULT_LOCA
   return getMessages(locale).common.players[players];
 }
 
+/** `ada@example.com` becomes `a***@example.com`; a value without a domain becomes `***`. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return "***";
+  return `${email[0]}***${email.slice(at)}`;
+}
+
 /** Category names come from the database, so unknown ones are shown as stored. */
 export function categoryLabel(category: string, locale: Locale = DEFAULT_LOCALE): string {
   return getMessages(locale).common.categories[category] ?? category;

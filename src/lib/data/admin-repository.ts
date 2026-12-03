@@ -1,6 +1,19 @@
 // Server-only admin data access (Postgres via pg).
 
-import { execute, isUndefinedColumn, query, queryCount, queryOne } from "@/lib/db/server";
+import type { PoolClient } from "pg";
+import {
+  execute,
+  isUndefinedColumn,
+  query,
+  queryCount,
+  queryOne,
+  withTransaction,
+} from "@/lib/db/server";
+import {
+  LastSuperadminError,
+  wouldRemoveLastSuperadmin,
+  type SuperadminChange,
+} from "./last-superadmin";
 
 export interface AdminUser {
   id: string;
@@ -54,34 +67,64 @@ export async function listAllUsers(): Promise<AdminUser[]> {
   }
 }
 
+export { LastSuperadminError };
+
+// Locks every active superadmin row, in id order so two changes never wait on
+// each other, and so two concurrent changes cannot each leave the other behind.
+async function assertNotLastSuperadmin(
+  client: PoolClient,
+  targetId: string,
+  change: SuperadminChange,
+): Promise<void> {
+  const { rows } = await client.query<{ id: string }>(
+    `SELECT id FROM public.users
+     WHERE role = 'superadmin' AND active IS NOT FALSE
+     ORDER BY id
+     FOR UPDATE`,
+  );
+  const ids = rows.map((r) => r.id);
+  if (wouldRemoveLastSuperadmin(ids, targetId, change)) {
+    throw new LastSuperadminError();
+  }
+}
+
 export async function setUserActive(
   id: string,
   active: boolean,
 ): Promise<AdminUser> {
-  const row = await queryOne<AdminUserRow>(
-    `UPDATE public.users SET active = $1 WHERE id = $2
-     RETURNING id, email, name, role, level, xp, created_at, active`,
-    [active, id],
-  );
-  if (!row) throw new Error("[db] setUserActive: not found");
-  return toAdminUser(row);
+  return withTransaction(async (client) => {
+    await assertNotLastSuperadmin(client, id, { kind: "active", active });
+    const { rows } = await client.query<AdminUserRow>(
+      `UPDATE public.users SET active = $1 WHERE id = $2
+       RETURNING id, email, name, role, level, xp, created_at, active`,
+      [active, id],
+    );
+    if (!rows[0]) throw new Error("[db] setUserActive: not found");
+    return toAdminUser(rows[0]);
+  });
 }
 
 export async function updateUserRole(
   id: string,
   role: "user" | "admin" | "superadmin",
 ): Promise<AdminUser> {
-  const row = await queryOne<AdminUserRow>(
-    `UPDATE public.users SET role = $1 WHERE id = $2
-     RETURNING id, email, name, role, level, xp, created_at, active`,
-    [role, id],
-  );
-  if (!row) throw new Error("[db] updateUserRole: not found");
-  return toAdminUser(row);
+  return withTransaction(async (client) => {
+    await assertNotLastSuperadmin(client, id, { kind: "role", role });
+    const { rows } = await client.query<AdminUserRow>(
+      `UPDATE public.users SET role = $1 WHERE id = $2
+       RETURNING id, email, name, role, level, xp, created_at, active`,
+      [role, id],
+    );
+    if (!rows[0]) throw new Error("[db] updateUserRole: not found");
+    return toAdminUser(rows[0]);
+  });
 }
 
 export async function deleteUser(id: string): Promise<void> {
-  await execute(`DELETE FROM public.users WHERE id = $1`, [id]);
+  await withTransaction(async (client) => {
+    await assertNotLastSuperadmin(client, id, { kind: "delete" });
+    await client.query(`DELETE FROM public.users WHERE id = $1`, [id]);
+  });
 }
 
 // ── Analytics ────────────────────────────────────────────────────────────────
