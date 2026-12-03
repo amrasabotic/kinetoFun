@@ -120,8 +120,6 @@ export function isTerminal(status: string): boolean {
 export function sessionMeta(request: Request) {
   return {
     userAgent: request.headers.get("user-agent"),
-    ip:
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      request.headers.get("x-real-ip"),
+    ip: clientIp(request),
   };
 }

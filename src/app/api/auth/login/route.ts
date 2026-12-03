@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
 import { toAuthUser } from "@/lib/auth/serialize";
 import { rateLimit, rateLimitReset, clientIp } from "@/lib/auth/rate-limit";
+import { loginEmailLimitKey } from "@/lib/auth/login-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import type { AuthError, AuthSuccess } from "@/types/auth";
 
@@ -42,10 +43,18 @@ export async function POST(request: Request) {
 
   const { email, password } = parsed.data;
 
-  // Tighter per-(IP, email) cap — the brute-force protection.
+  // Tighter per-(IP, email) cap: the brute-force protection from one address.
   const idKey = `login:id:${ip}:${email.toLowerCase()}`;
   const idGate = rateLimit(idKey, 5, WINDOW_MS);
   if (!idGate.ok) return tooManyRequests(idGate.retryAfterSec);
+
+  // Per-email cap across all addresses, so guessing from many addresses stops
+  // too. Checked after the per-address cap, so one address alone cannot use up
+  // the account owner's budget. Someone guessing from many addresses can keep
+  // an email locked while they continue; that is the accepted cost.
+  const emailKey = loginEmailLimitKey(email);
+  const emailGate = rateLimit(emailKey, 10, WINDOW_MS);
+  if (!emailGate.ok) return tooManyRequests(emailGate.retryAfterSec);
 
   try {
     const record = await getUserRepository().findByEmail(email);
@@ -70,7 +79,9 @@ export async function POST(request: Request) {
       );
     }
 
-    rateLimitReset(idKey); // don't penalise a user who eventually succeeds
+    // Don't penalise a user who eventually succeeds.
+    rateLimitReset(idKey);
+    rateLimitReset(emailKey);
     const user = toAuthUser(record);
     await createSession(user, {
       ip,

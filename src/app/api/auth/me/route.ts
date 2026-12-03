@@ -10,7 +10,7 @@ import { getUserRepository } from "@/lib/auth/repository";
 import { toAuthUser } from "@/lib/auth/serialize";
 import { verifyPassword } from "@/lib/auth/password";
 import { destroySession } from "@/lib/auth/session";
-import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
+import { rateLimit } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import type { AuthError, AuthSuccess } from "@/types/auth";
 import { isAvatarColor } from "@/lib/avatar-colors";
@@ -36,6 +36,10 @@ export async function PATCH(req: Request) {
       { status: 401 },
     );
   }
+
+  // Profile edits are clicks; this only bounds a script writing in a loop.
+  const gate = rateLimit(`profile-update:user:${user.id}`, 30, 10 * 60 * 1000);
+  if (!gate.ok) return tooManyRequests(gate.retryAfterSec);
 
   let body: Record<string, unknown>;
   try {
@@ -144,11 +148,10 @@ export async function DELETE(req: Request) {
     );
   }
 
-  // Per-account cap on password attempts, same shape as login's brute-force
-  // gate — this endpoint is exactly as sensitive (it's another "prove the
-  // password" check) even though it's destructive rather than authenticating.
-  const ip = clientIp(req);
-  const gate = rateLimit(`delete-account:${user.id}:${ip}`, 5, 15 * 60 * 1000);
+  // Per-account cap on password attempts from any address: this endpoint is
+  // as sensitive as login (another "prove the password" check) even though it
+  // is destructive rather than authenticating.
+  const gate = rateLimit(`delete-account:user:${user.id}`, 5, 15 * 60 * 1000);
   if (!gate.ok) return tooManyRequests(gate.retryAfterSec);
 
   let body: Record<string, unknown>;

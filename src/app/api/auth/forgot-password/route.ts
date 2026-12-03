@@ -51,9 +51,9 @@ export async function POST(request: Request) {
 
   const { email } = parsed.data;
 
-  // Tighter per-(IP, email) cap — stops repeated reset spam at one address.
-  const idGate = rateLimit(`forgot-password:id:${ip}:${email.toLowerCase()}`, 3, 60 * 60 * 1000);
-  if (!idGate.ok) return tooManyRequests(idGate.retryAfterSec);
+  // Per-email cap across all addresses: stops reset mail flooding one inbox.
+  const emailGate = rateLimit(`forgot-password:email:${email.toLowerCase()}`, 3, 60 * 60 * 1000);
+  if (!emailGate.ok) return tooManyRequests(emailGate.retryAfterSec);
 
   try {
     const user = await getUserRepository().findByEmail(email);

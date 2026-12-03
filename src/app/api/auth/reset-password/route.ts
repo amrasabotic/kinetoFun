@@ -7,7 +7,8 @@ import { getUserRepository } from "@/lib/auth/repository";
 import { getPasswordResetRepository } from "@/lib/auth/password-reset-repository";
 import { hashPassword } from "@/lib/auth/password";
 import { destroyAllSessions } from "@/lib/auth/session";
-import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
+import { rateLimit, rateLimitReset, clientIp } from "@/lib/auth/rate-limit";
+import { loginEmailLimitKey } from "@/lib/auth/login-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import type { AuthError } from "@/types/auth";
 
@@ -53,13 +54,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const users = getUserRepository();
+    // Loaded before anything changes, so a failed lookup cannot turn a
+    // completed reset into an error answer.
+    const user = await users.findById(record.userId);
     const passwordHash = await hashPassword(password);
-    await getUserRepository().updatePassword(record.userId, passwordHash);
+    await users.updatePassword(record.userId, passwordHash);
     await resetRepo.markUsed(tokenHash);
 
     // A password reset is a strong signal the old credentials may be
     // compromised — sign out every existing session, same as "logout everywhere".
     await destroyAllSessions(record.userId);
+
+    // The owner proved access to the mailbox, so guesses at the old password
+    // no longer lock them out of signing in.
+    if (user) rateLimitReset(loginEmailLimitKey(user.email));
 
     return NextResponse.json({ message: "Your password has been reset. Please sign in." });
   } catch (err) {
