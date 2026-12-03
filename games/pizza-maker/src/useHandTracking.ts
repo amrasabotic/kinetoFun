@@ -19,8 +19,8 @@ declare global {
   }
 }
 
-const CDN_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915';
-const CAM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js';
+const CDN_BASE = '/mediapipe/hands-0.4.1646424915';
+const CAM_CDN = '/mediapipe/camera_utils-0.3.1640029074/camera_utils.js';
 
 // Players rarely reach the outermost edges of the camera frame comfortably.
 // These margins define what fraction of each edge to treat as "already 0 or 1".

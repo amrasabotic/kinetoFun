@@ -59,7 +59,7 @@ async function main() {
   // Init MediaPipe Pose
   const pose = new window.Pose({
     locateFile: (file) =>
-      `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`,
+      `/mediapipe/pose-0.5.1675469404/${file}`,
   });
 
   pose.setOptions({

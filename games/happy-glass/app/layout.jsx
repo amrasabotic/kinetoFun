@@ -13,12 +13,12 @@ export default function RootLayout({ children }) {
         {children}
         <Script
           strategy="beforeInteractive"
-          src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+          src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js"
           crossOrigin="anonymous"
         />
         <Script
           strategy="beforeInteractive"
-          src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+          src="/mediapipe/hands-0.4.1675469240/hands.js"
           crossOrigin="anonymous"
         />
       </body>

@@ -39,17 +39,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {/* MediaPipe CDN — loaded via Next.js afterInteractive so the head fix runs first */}
         <Script
-          src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"
+          src="/mediapipe/hands-0.4.1675469240/hands.js"
           strategy="afterInteractive"
           crossOrigin="anonymous"
         />
         <Script
-          src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js"
+          src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js"
           strategy="afterInteractive"
           crossOrigin="anonymous"
         />
         <Script
-          src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js"
+          src="/mediapipe/drawing_utils-0.3.1675466124/drawing_utils.js"
           strategy="afterInteractive"
           crossOrigin="anonymous"
         />

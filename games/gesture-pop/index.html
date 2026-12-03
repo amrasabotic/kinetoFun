@@ -9,9 +9,9 @@
   #file-warning b { color:#fbbf24; }
 </style>
 <script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js"></script>
+<script src="/mediapipe/drawing_utils-0.3.1675466124/drawing_utils.js"></script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: #050510; overflow: hidden; font-family: 'Segoe UI', sans-serif; width: 100vw; height: 100vh; }
@@ -220,7 +220,7 @@ let loadProgress = 0;
 function initMediaPipe() {
   const videoEl = document.getElementById('webcam');
 
-  hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+  hands = new Hands({ locateFile: f => `/mediapipe/hands-0.4.1675469240/${f}` });
   hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.6 });
 
   hands.onResults(onHandResults);

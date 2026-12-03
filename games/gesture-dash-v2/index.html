@@ -554,19 +554,16 @@ async function startCam(){
   setMsg(40,'Camera OK — loading MediaPipe...');
   const ls=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});
   try{
-    await ls('https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js');
-    await ls('https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js');
+    await ls('/mediapipe/hands-0.4.1646424915/hands.js');
+    await ls('/mediapipe/camera_utils-0.3.1640029074/camera_utils.js');
   }catch(e){
-    try{await ls('https://unpkg.com/@mediapipe/hands/hands.js');await ls('https://unpkg.com/@mediapipe/camera_utils/camera_utils.js');}
-    catch(e2){
-      document.getElementById('em').style.display='block';
-      document.getElementById('em').textContent='MediaPipe failed. Use mouse mode.';
-      document.getElementById('mb').style.display='inline-block';return;
-    }
+    document.getElementById('em').style.display='block';
+    document.getElementById('em').textContent='MediaPipe failed. Use mouse mode.';
+    document.getElementById('mb').style.display='inline-block';return;
   }
   setMsg(80,'Starting hand tracking...');
   try{
-    const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/'+f});
+    const hands=new Hands({locateFile:f=>'/mediapipe/hands-0.4.1646424915/'+f});
     hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.65,minTrackingConfidence:0.5});
     hands.onResults(r=>{
       if(r.multiHandLandmarks&&r.multiHandLandmarks.length>0){

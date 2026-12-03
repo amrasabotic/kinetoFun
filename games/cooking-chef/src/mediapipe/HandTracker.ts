@@ -95,7 +95,7 @@ export class HandTracker {
 
     /* eslint-disable @typescript-eslint/no-explicit-any */
     const hands = new w.Hands({
-      locateFile: (f: string) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`,
+      locateFile: (f: string) => `/mediapipe/hands-0.4.1675469240/${f}`,
     });
     hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.5 });
     hands.onResults((res: any) => this.processResults(res));

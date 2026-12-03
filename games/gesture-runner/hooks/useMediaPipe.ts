@@ -12,10 +12,10 @@ interface UseMediaPipeOptions {
   cameraHeight?: number;
 }
 
-const MEDIAPIPE_POSE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js';
-const MEDIAPIPE_HANDS_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js';
-const MEDIAPIPE_CAMERA_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js';
-const MEDIAPIPE_DRAW_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1620248257/drawing_utils.js';
+const MEDIAPIPE_POSE_URL = '/mediapipe/pose-0.5.1675469404/pose.js';
+const MEDIAPIPE_HANDS_URL = '/mediapipe/hands-0.4.1646424915/hands.js';
+const MEDIAPIPE_CAMERA_URL = '/mediapipe/camera_utils-0.3.1640029074/camera_utils.js';
+const MEDIAPIPE_DRAW_URL = '/mediapipe/drawing_utils-0.3.1620248257/drawing_utils.js';
 
 function waitForWindow(key: string, timeout = 15000): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -64,7 +64,7 @@ export function useMediaPipe(
 
         // Init Pose
         const pose = new Pose({
-          locateFile: (file: string) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`,
+          locateFile: (file: string) => `/mediapipe/pose-0.5.1675469404/${file}`,
         });
         pose.setOptions({
           modelComplexity: 1,
@@ -81,7 +81,7 @@ export function useMediaPipe(
 
         // Init Hands
         const hands = new Hands({
-          locateFile: (file: string) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${file}`,
+          locateFile: (file: string) => `/mediapipe/hands-0.4.1646424915/${file}`,
         });
         hands.setOptions({
           maxNumHands: 2,

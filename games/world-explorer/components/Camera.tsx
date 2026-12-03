@@ -8,7 +8,7 @@ interface CameraProps {
   showLandmarks?: boolean;
 }
 
-const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const WASM_PATH = '/mediapipe/tasks-vision-0.10.35/wasm';
 const MODEL_PATH =
   '/mediapipe/models/hand_landmarker-float16-v1.task';
 

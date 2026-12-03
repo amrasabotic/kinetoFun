@@ -231,10 +231,10 @@
 <div id="hand-cursor"></div>
 
 <!-- MediaPipe -->
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/control_utils-0.6.1675466023/control_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/drawing_utils-0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 
 <script>
 // ═══════════════════════════════════════════════════
@@ -668,7 +668,7 @@ document.body.appendChild(videoEl);
 const handCursorEl = document.getElementById('hand-cursor');
 
 function setupMediaPipe(){
-  const hands = new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+  const hands = new Hands({locateFile:f=>`/mediapipe/hands-0.4.1675469240/${f}`});
   hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.6,minTrackingConfidence:.5});
 
   hands.onResults(results=>{

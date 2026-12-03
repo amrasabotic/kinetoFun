@@ -41,9 +41,9 @@ const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
 };
 
 const CDN_SCRIPTS = [
-  'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js',
-  'https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js',
-  'https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js',
+  '/mediapipe/camera_utils-0.3.1675466862/camera_utils.js',
+  '/mediapipe/pose-0.5.1675469404/pose.js',
+  '/mediapipe/drawing_utils-0.3.1675466124/drawing_utils.js',
 ];
 
 const POSE_CONNECTIONS: [number, number][] = [
@@ -370,7 +370,7 @@ export default function RedLightGreenLight() {
       if (!window.Pose) throw new Error('MediaPipe Pose not available');
 
       const pose = new window.Pose({
-        locateFile: (file: string) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`,
+        locateFile: (file: string) => `/mediapipe/pose-0.5.1675469404/${file}`,
       });
 
       pose.setOptions({
