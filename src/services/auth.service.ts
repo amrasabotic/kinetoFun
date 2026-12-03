@@ -6,7 +6,7 @@
 // existing screen keeps working. It must NOT import `@/lib/auth/*` (server-only).
 
 import type { User } from "@/types";
-import type { AuthError, AuthSuccess, AuthUser } from "@/types/auth";
+import type { AuthError, AuthSuccess, AuthUser, CurrentUserResponse } from "@/types/auth";
 import { avatarColorFor } from "@/lib/avatar-colors";
 
 /**
@@ -97,9 +97,14 @@ export const authService = {
     await fetch("/api/auth/logout", { method: "POST" });
   },
 
-  /** Revoke every session for the user ("sign out everywhere"). */
+  /** Revoke every session for the user ("sign out everywhere"). Throws when the server could not finish. */
   async logoutAll(): Promise<void> {
-    await fetch("/api/auth/logout-all", { method: "POST" });
+    const res = await fetch("/api/auth/logout-all", { method: "POST" });
+    // 401: this sign-in was already revoked elsewhere, which is the goal.
+    if (!res.ok && res.status !== 401) {
+      const data = (await res.json().catch(() => null)) as AuthError | null;
+      throw new AuthRequestError(data?.error ?? "Something went wrong. Please try again.", res.status);
+    }
   },
 
   /** Permanently delete the signed-in user's own account. Throws on failure
@@ -120,12 +125,15 @@ export const authService = {
     }
   },
 
-  /** Restore the session from the cookie. Returns `null` when not signed in. */
-  async me(): Promise<User | null> {
+  /**
+   * Restore the session from the cookie. Returns `null` when not signed in.
+   * `tvSignIn` marks a paired TV's sign-in, which may play but not manage the account.
+   */
+  async me(): Promise<{ user: User; tvSignIn: boolean } | null> {
     const res = await fetch("/api/auth/me", { cache: "no-store" });
     if (!res.ok) return null;
-    const data = (await res.json().catch(() => null)) as AuthSuccess | null;
-    return data?.user ? toAppUser(data.user) : null;
+    const data = (await res.json().catch(() => null)) as CurrentUserResponse | null;
+    return data?.user ? { user: toAppUser(data.user), tvSignIn: data.scope === "tv" } : null;
   },
 
   /** Request a password reset email. Always resolves — the server never reveals whether the email exists. */

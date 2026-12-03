@@ -2,11 +2,12 @@
 //
 // The phone half of pairing. This is the ONLY endpoint that attaches a user to
 // a TV, and it runs entirely on the existing auth system: the caller must
-// already hold a valid `kf_auth` cookie (they just logged in or were already
-// signed in). No new authentication mechanism, no token in the QR.
+// already hold a full sign-in (they just logged in or were already signed in).
+// A TV's own sign-in cannot pair further TVs, and admin accounts never pair.
 
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { getAccountUser } from "@/lib/auth/dal";
+import { getSessionPayload } from "@/lib/auth/session";
 import { rateLimit, clientIp } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import { markAuthenticated } from "@/lib/data/tv-repository";
@@ -14,18 +15,36 @@ import { EXPIRED_MESSAGE, isTerminal, loadSessionByCode } from "@/lib/tv/request
 
 export const dynamic = "force-dynamic";
 
+const JOIN_WINDOW_MS = 5 * 60 * 1000;
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ code: string }> },
 ) {
-  const user = await getCurrentUser();
-  if (!user) {
+  const user = await getAccountUser();
+  // getAccountUser has just checked this session's row, so its id is present.
+  const approvingSessionId = (await getSessionPayload())?.sid;
+  if (!user || !approvingSessionId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // A TV holding an admin's sign-in would put the console one step away from
+  // anyone in the room.
+  if (user.role !== "user") {
+    return NextResponse.json(
+      {
+        error: "Admin accounts can't be used on a TV. Sign in with a player account.",
+        code: "admin_account",
+      },
+      { status: 403 },
+    );
+  }
+
   // Blunts code guessing: a valid account still can't sweep the 6-char space.
-  const gate = rateLimit(`tv-join:ip:${clientIp(request)}`, 30, 5 * 60 * 1000);
-  if (!gate.ok) return tooManyRequests(gate.retryAfterSec);
+  const addressGate = rateLimit(`tv-join:ip:${clientIp(request)}`, 30, JOIN_WINDOW_MS);
+  if (!addressGate.ok) return tooManyRequests(addressGate.retryAfterSec);
+  const userGate = rateLimit(`tv-join:user:${user.id}`, 10, JOIN_WINDOW_MS);
+  if (!userGate.ok) return tooManyRequests(userGate.retryAfterSec);
 
   const { code } = await params;
 
@@ -61,7 +80,7 @@ export async function POST(
 
     // The guarded UPDATE is the concurrency check: if two phones race the same
     // code, exactly one gets a row back.
-    const updated = await markAuthenticated(row.id, user.id);
+    const updated = await markAuthenticated(row.id, user.id, approvingSessionId);
     if (!updated) {
       return NextResponse.json(
         { error: EXPIRED_MESSAGE, code: "expired" },

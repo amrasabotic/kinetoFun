@@ -6,8 +6,8 @@ import { cookieOptions } from "@/lib/auth/config";
 
 export const TV_SECRET_COOKIE = "kf_tv_secret";
 
-/** Browsers cap cookie lifetime at 400 days; a paired session never expires. */
-export const TV_SECRET_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
+/** A pairing ends after 90 days; the secret outlives it by one day. */
+export const TV_SECRET_MAX_AGE_SECONDS = 91 * 24 * 60 * 60;
 
 export function tvSecretCookieOptions(maxAgeSeconds: number = TV_SECRET_MAX_AGE_SECONDS) {
   return {

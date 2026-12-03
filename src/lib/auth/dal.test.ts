@@ -32,8 +32,19 @@ vi.mock("./repository", () => ({
 
 type Role = UserRecord["role"];
 
-function signedIn(cookieRole: Role, accountRole: Role | null, { revoked = false, active = true } = {}) {
-  state.payload = { sub: "u1", email: "a@example.com", name: "A", role: cookieRole, sid: "s1" };
+function signedIn(
+  cookieRole: Role,
+  accountRole: Role | null,
+  { revoked = false, active = true, tv = false, withSid = true } = {},
+) {
+  state.payload = {
+    sub: "u1",
+    email: "a@example.com",
+    name: "A",
+    role: cookieRole,
+    ...(withSid ? { sid: "s1" } : {}),
+    ...(tv ? { scope: "tv" as const } : {}),
+  };
   state.sessionRowExists = !revoked;
   state.user =
     accountRole === null
@@ -130,5 +141,41 @@ describe("requireAdmin", () => {
     signedIn("admin", "user");
     const { requireAdmin } = await guards();
     await expect(requireAdmin()).rejects.toThrow(/^redirect:\/$/);
+  });
+});
+
+describe("a TV's player-only sign-in", () => {
+  it("counts for playing but not for the account", async () => {
+    signedIn("user", "user", { tv: true });
+    const { getCurrentUser, getAccountUser, getCurrentSession } = await guards();
+    await expect(getCurrentUser()).resolves.toMatchObject({ id: "u1" });
+    await expect(getAccountUser()).resolves.toBeNull();
+    await expect(getCurrentSession()).resolves.toMatchObject({ scope: "tv" });
+  });
+
+  it("passes no page guard and keeps its cookie", async () => {
+    signedIn("user", "user", { tv: true });
+    const first = await guards();
+    await expect(first.requireUser()).rejects.toThrow(/^redirect:\/login$/);
+
+    signedIn("superadmin", "superadmin", { tv: true });
+    const second = await guards();
+    await expect(second.requireSuperAdmin()).rejects.toThrow(/^redirect:\/$/);
+  });
+
+  it("leaves a full sign-in its account", async () => {
+    signedIn("user", "user");
+    const { getAccountUser, getCurrentSession } = await guards();
+    await expect(getAccountUser()).resolves.toMatchObject({ id: "u1" });
+    await expect(getCurrentSession()).resolves.toMatchObject({ scope: "account" });
+  });
+});
+
+describe("a token without a session id", () => {
+  it("is refused, and its cookie is treated as stale", async () => {
+    signedIn("user", "user", { withSid: false });
+    const { getCurrentUser, requireUser } = await guards();
+    await expect(getCurrentUser()).resolves.toBeNull();
+    await expect(requireUser()).rejects.toThrow("redirect:/api/auth/session-reset");
   });
 });

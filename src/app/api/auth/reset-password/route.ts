@@ -64,7 +64,11 @@ export async function POST(request: Request) {
 
     // A password reset is a strong signal the old credentials may be
     // compromised — sign out every existing session, same as "logout everywhere".
-    await destroyAllSessions(record.userId);
+    // The password has changed by now, so a failure here is logged and the
+    // reset still reports success.
+    await destroyAllSessions(record.userId).catch((err) => {
+      console.error("[auth] reset-password: sign out everywhere incomplete:", err);
+    });
 
     // The owner proved access to the mailbox, so guesses at the old password
     // no longer lock them out of signing in.

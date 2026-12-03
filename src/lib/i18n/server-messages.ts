@@ -2,6 +2,7 @@ import type { Locale } from "./config";
 
 // API routes answer in English; the client shows these Albanian versions. Unknown messages pass through unchanged.
 const SQ: Record<string, string> = {
+  "Admin accounts can't be used on a TV. Sign in with a player account.": "Llogaritë e administratorëve nuk mund të përdoren në televizor. Hyr me një llogari lojtari.",
   "An account with this email already exists.": "Ekziston tashmë një llogari me këtë email.",
   "Account not found.": "Llogaria nuk u gjet.",
   "Bio is too long (max 500 chars).": "Biografia është shumë e gjatë (maksimumi 500 karaktere).",
@@ -9,6 +10,7 @@ const SQ: Record<string, string> = {
   "Category not found.": "Kategoria nuk u gjet.",
   "Choose a different target category to move games into.": "Zgjidh një kategori tjetër ku të zhvendosen lojërat.",
   "Couldn't reach KinetoFun.": "Nuk u arrit lidhja me KinetoFun.",
+  "Couldn't sign out of every device. Please try again.": "Dalja nga të gjitha pajisjet nuk u krye. Provo përsëri.",
   "Cover storage base URL is misconfigured.": "Adresa bazë e ruajtjes së kopertinave është konfiguruar gabim.",
   "Cover storage credentials are not configured.": "Kredencialet e ruajtjes së kopertinave nuk janë konfiguruar.",
   "Cover storage is not configured.": "Ruajtja e kopertinave nuk është konfiguruar.",
@@ -24,6 +26,7 @@ const SQ: Record<string, string> = {
   "Failed to delete game.": "Fshirja e lojës dështoi.",
   "Failed to delete score.": "Fshirja e rezultatit dështoi.",
   "Failed to delete user.": "Fshirja e përdoruesit dështoi.",
+  "Failed to disconnect the TV.": "Shkëputja e televizorit dështoi.",
   "Failed to end session.": "Mbyllja e seancës dështoi.",
   "Failed to end the TV session.": "Mbyllja e seancës së televizorit dështoi.",
   "Failed to finish setting up this TV.": "Përfundimi i konfigurimit të këtij televizori dështoi.",
@@ -41,6 +44,7 @@ const SQ: Record<string, string> = {
   "Failed to load stats.": "Ngarkimi i statistikave dështoi.",
   "Failed to load subscriptions.": "Ngarkimi i abonimeve dështoi.",
   "Failed to load users.": "Ngarkimi i përdoruesve dështoi.",
+  "Failed to load your TVs.": "Ngarkimi i televizorëve të tu dështoi.",
   "Failed to read TV session.": "Leximi i seancës së televizorit dështoi.",
   "Failed to remove favorite.": "Heqja nga të preferuarat dështoi.",
   "Failed to reorder categories.": "Rirenditja e kategorive dështoi.",
@@ -89,6 +93,7 @@ const SQ: Record<string, string> = {
   "This TV is already connected to another account.": "Ky televizor është lidhur tashmë me një llogari tjetër.",
   "This TV session has ended.": "Kjo seancë e televizorit ka përfunduar.",
   "This TV session has no user.": "Kjo seancë e televizorit nuk ka përdorues.",
+  "This TV is no longer connected.": "Ky televizor nuk është më i lidhur.",
   "This TV session is no longer valid.": "Kjo seancë e televizorit nuk është më e vlefshme.",
   "This account has been suspended.": "Kjo llogari është pezulluar.",
   "This reset link is invalid or has expired. Please request a new one.": "Kjo lidhje rivendosjeje është e pavlefshme ose ka skaduar. Kërko një të re.",
@@ -104,6 +109,7 @@ const SQ: Record<string, string> = {
   "You can't adjust your own tickets.": "Nuk mund t'i ndryshosh biletat e tua.",
   "You can't delete your own account here.": "Nuk mund ta fshish llogarinë tënde këtu.",
   "You can't modify your own account here.": "Nuk mund ta ndryshosh llogarinë tënde këtu.",
+  "Your account was created, but signing you in failed. Please sign in.": "Llogaria u krijua, por hyrja dështoi. Hyr përsëri.",
   "You don't own that item yet.": "Këtë artikull nuk e ke ende.",
   "You have already unlocked this world.": "Këtë botë e ke zhbllokuar tashmë.",
   "Your password has been reset. Please sign in.": "Fjalëkalimi u rivendos. Hyr përsëri.",

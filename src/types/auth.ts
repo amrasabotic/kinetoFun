@@ -63,9 +63,14 @@ export interface JwtPayload {
   role?: 'user' | 'admin' | 'superadmin';
   /** Server-side session id (row in `auth_sessions`); enables revocation. */
   sid?: string;
+  /** Set on a paired TV's sign-in, which may play but not manage the account. */
+  scope?: 'tv';
   iat?: number;
   exp?: number;
 }
+
+/** What a sign-in may do: everything (`account`) or play only (`tv`). */
+export type SessionScope = 'account' | 'tv';
 
 /** Request body for `POST /api/auth/register`. */
 export interface RegisterInput {
@@ -83,6 +88,11 @@ export interface LoginInput {
 /** Successful auth response (register / login / me). */
 export interface AuthSuccess {
   user: AuthUser;
+}
+
+/** `GET /api/auth/me` for a signed-in caller: the user and what the sign-in may do. */
+export interface CurrentUserResponse extends AuthSuccess {
+  scope: SessionScope;
 }
 
 /** Error response shape used by every auth endpoint. */

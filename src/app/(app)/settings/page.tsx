@@ -4,13 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  User, Monitor, Keyboard, Info, AlertTriangle, Languages, type LucideIcon,
+  User, Monitor, Keyboard, Info, AlertTriangle, Languages,
 } from "lucide-react";
 import { useSession } from "@/features/auth/session-context";
 import { useSettings } from "@/features/settings/useSettings";
 import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Divider, Section } from "@/components/settings/SettingsSection";
+import { PairedTvsSection } from "@/components/settings/PairedTvsSection";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/features/i18n/I18nProvider";
 import { LanguagePicker } from "@/components/i18n/LanguagePicker";
@@ -26,7 +28,7 @@ export default function SettingsPage() {
 
 function SettingsContent() {
   const router = useRouter();
-  const { user, isAuthenticated, logout, logoutAll, deleteAccount, refresh } = useSession();
+  const { user, isAuthenticated, isTvSignIn, logout, logoutAll, deleteAccount, refresh } = useSession();
   const { settings, updateSettings } = useSettings();
   const { t, serverText } = useI18n();
   const s = t.settings;
@@ -55,7 +57,14 @@ function SettingsContent() {
   async function handleSignOutEverywhere() {
     if (signingOut || signingOutAll) return;
     setSigningOutAll(true);
-    await logoutAll();
+    try {
+      await logoutAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? serverText(err.message) : s.signOutAllFailed);
+      setSigningOutAll(false);
+      await refresh();
+      return;
+    }
     router.replace("/login");
     router.refresh();
   }
@@ -143,7 +152,19 @@ function SettingsContent() {
 
       {/* ── Account ──────────────────────────────────────────────────────── */}
       <Section title={s.account} Icon={User} accent="primary">
-        {isAuthenticated && user ? (
+        {isAuthenticated && user && isTvSignIn ? (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">{s.tvSignIn}</p>
+            <Button
+              variant="danger"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className={cn("shrink-0 self-end sm:self-auto", signingOut && "pointer-events-none opacity-60")}
+            >
+              {signingOut ? s.signingOut : t.common.nav.signOut}
+            </Button>
+          </div>
+        ) : isAuthenticated && user ? (
           <div className="space-y-6">
             {editingProfile ? (
               <div className="space-y-5">
@@ -308,6 +329,9 @@ function SettingsContent() {
         )}
       </Section>
 
+      {/* Admin accounts cannot connect a TV, and a TV cannot list its account's TVs. */}
+      {isAuthenticated && user && !isTvSignIn && user.role === "user" && <PairedTvsSection />}
+
       {/* ── Language ─────────────────────────────────────────────────────── */}
       <Section title={t.common.language.label} Icon={Languages} accent="primary">
         <div className="space-y-3">
@@ -382,7 +406,7 @@ function SettingsContent() {
       </Section>
 
       {/* ── Danger Zone ──────────────────────────────────────────────────── */}
-      {isAuthenticated && user && (
+      {isAuthenticated && user && !isTvSignIn && (
         <Section title={s.danger} Icon={AlertTriangle} accent="zinc">
           {!showDeleteConfirm ? (
             <div className="flex items-center justify-between gap-4">
@@ -456,43 +480,6 @@ const inputCls =
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-type SectionAccent = "primary" | "sky" | "green" | "zinc";
-
-const ACCENT_CLASSES: Record<SectionAccent, { icon: string; bg: string }> = {
-  primary: { icon: "text-primary",     bg: "bg-primary/10" },
-  sky:     { icon: "text-sky-400",     bg: "bg-sky-500/10" },
-  green:   { icon: "text-emerald-400", bg: "bg-emerald-500/10" },
-  zinc:    { icon: "text-zinc-400",    bg: "bg-zinc-500/10" },
-};
-
-function Section({
-  title,
-  Icon,
-  accent = "primary",
-  children,
-}: {
-  title: string;
-  Icon: LucideIcon;
-  accent?: SectionAccent;
-  children: React.ReactNode;
-}) {
-  const { icon, bg } = ACCENT_CLASSES[accent];
-  return (
-    <section className="rounded-2xl border border-border/40 bg-card p-6 shadow-sm">
-      <div className="mb-5 flex items-center gap-3">
-        <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg", bg)}>
-          <Icon className={cn("h-4 w-4", icon)} />
-        </div>
-        <h2 className="text-sm font-semibold uppercase tracking-widest text-foreground/50">
-          {title}
-        </h2>
-      </div>
-
-      <div className="space-y-4">{children}</div>
-    </section>
-  );
-}
-
 function Field({
   label,
   hint,
@@ -509,10 +496,6 @@ function Field({
       {hint && <p className="mt-1 text-xs text-foreground/40">{hint}</p>}
     </div>
   );
-}
-
-function Divider() {
-  return <div className="h-px bg-border/30" />;
 }
 
 function Toggle({

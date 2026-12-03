@@ -14,7 +14,7 @@ export {
   destroySession,
   getSessionPayload,
 } from "./session";
-export { getCurrentUser, requireUser } from "./dal";
+export { getAccountUser, getCurrentUser, requireUser } from "./dal";
 export { getUserRepository } from "./repository";
 export type { NewUser, UserRepository } from "./repository";
 export { toAuthUser } from "./serialize";

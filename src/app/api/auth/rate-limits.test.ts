@@ -36,14 +36,15 @@ vi.mock("@/lib/auth/session", () => ({
   destroyAllSessions: async () => {},
 }));
 
-vi.mock("@/lib/auth/dal", () => ({
-  getCurrentUser: async () => {
+vi.mock("@/lib/auth/dal", () => {
+  const currentUser = async () => {
     const record = state.currentUserId ? state.users.get(state.currentUserId) : undefined;
     return record
       ? { id: record.id, email: record.email, name: record.name, role: record.role, createdAt: record.created_at }
       : null;
-  },
-}));
+  };
+  return { getCurrentUser: currentUser, getAccountUser: currentUser };
+});
 
 vi.mock("@/lib/auth/password-reset-repository", () => ({
   getPasswordResetRepository: () => ({

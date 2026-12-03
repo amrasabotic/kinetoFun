@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { clientIp, rateLimit } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
 import {
+  isPairingTooOld,
   isWellFormedCode,
   normalizeCode,
   type TvSessionView,
@@ -15,6 +16,7 @@ import { TV_SECRET_COOKIE, tvSecretCookieOptions } from "./secret-cookie";
 import { addressGate, type TvRoute } from "./address-gate";
 import type { TvLimit } from "./limits";
 import {
+  endPairing,
   findByCode,
   expireIfStale,
   type TvSessionWithDevice,
@@ -86,7 +88,9 @@ interface Loaded {
 /**
  * Resolve a `[code]` route param to a session plus its effective status, or a
  * ready-to-return 404. Codes are matched case-insensitively so a QR read as
- * lowercase still works. A session of a retired device always reads as ended.
+ * lowercase still works. A session of a retired device always reads as ended,
+ * and so does a pairing past its 90 days; a live pairing of either kind is
+ * ended here together with its TV's sign-in.
  */
 export async function loadSessionByCode(
   rawCode: string,
@@ -102,7 +106,13 @@ export async function loadSessionByCode(
   const row = await findByCode(code);
   if (!row) return { notFound: notFoundResponse() };
 
-  if (row.device_status === "retired") return { row, status: "ended" };
+  const live = row.status === "authenticated" || row.status === "ready";
+  const retired = row.device_status === "retired";
+  if (live && (retired || isPairingTooOld(row.authenticated_at))) {
+    await endPairing(row.id, row.auth_session_id);
+    return { row, status: "ended" };
+  }
+  if (retired) return { row, status: "ended" };
 
   return { row, status: await expireIfStale(row) };
 }

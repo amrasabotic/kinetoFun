@@ -3,8 +3,8 @@
 // Ends a pairing and returns the TV to the setup state. Two callers may do it:
 //
 //   the TV itself   (presents its secret): "sign out of this TV"
-//   the paired user (holds the kf_auth cookie for tv_sessions.user_id):
-//                   "disconnect the TV I left running at home"
+//   the paired user (holds a full sign-in for tv_sessions.user_id; a TV's own
+//                   sign-in does not count): "disconnect the TV I left running"
 //
 // Nobody else: a stranger who can see the code on screen cannot kick the
 // current user off.
@@ -16,9 +16,9 @@
 // secret cookie goes with it: the session it belonged to no longer exists.
 
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { getAccountUser } from "@/lib/auth/dal";
 import { destroySession } from "@/lib/auth/session";
-import { markEnded, revokeTvAuthSession } from "@/lib/data/tv-repository";
+import { endPairing } from "@/lib/data/tv-repository";
 import { TV_LIMITS } from "@/lib/tv/limits";
 import {
   authenticateTv,
@@ -47,7 +47,7 @@ export async function POST(
     const fromTv = authenticateTv(request, row) !== null;
     let fromPairedUser = false;
     if (!fromTv && row.user_id) {
-      const user = await getCurrentUser();
+      const user = await getAccountUser();
       fromPairedUser = user?.id === row.user_id;
     }
 
@@ -66,11 +66,7 @@ export async function POST(
     const codeGate = limited(`tv-leave:code:${row.id}`, TV_LIMITS.leaveCode);
     if (codeGate) return codeGate;
 
-    await markEnded(row.id);
-
-    if (row.auth_session_id) {
-      await revokeTvAuthSession(row.auth_session_id);
-    }
+    await endPairing(row.id, row.auth_session_id);
 
     // Clearing the cookie only makes sense when the TV is the one asking.
     if (fromTv) {

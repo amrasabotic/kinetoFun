@@ -39,4 +39,7 @@ export const TV_LIMITS = {
   // Per address, for claim and leave requests that did not prove a secret.
   claimFailureIp: { limit: 60, windowMs: FIVE_MINUTES_MS },
   leaveFailureIp: { limit: 60, windowMs: FIVE_MINUTES_MS },
+  // Per account, for the TVs list and Disconnect in Settings: clicks, so this
+  // only bounds a script in a loop.
+  pairingsUser: { limit: 60, windowMs: FIVE_MINUTES_MS },
 } satisfies Record<string, TvLimit>;

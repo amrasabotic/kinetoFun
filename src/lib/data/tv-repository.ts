@@ -51,22 +51,21 @@ const SESSION_COLUMNS_QUALIFIED = SESSION_COLUMN_LIST.map((c) => `s.${c}`).join(
 /**
  * Look up a TV device by its stable key, creating it on first sight. A real Pi
  * passes something like 'KF-TV-001'; a browser simulating a TV gets whatever
- * key the caller generated for it.
+ * key the caller generated for it. Anyone may send a key, so a request never
+ * changes anything about an existing device beyond when it was last seen.
  */
 export async function findOrCreateDevice(
   deviceKey: string,
-  name?: string | null,
 ): Promise<{ id: string; status: TvDeviceStatus }> {
   // ON CONFLICT DO UPDATE (rather than DO NOTHING) so the RETURNING clause
   // always yields a row, even when the device already existed.
   const row = await queryOne<{ id: string; status: TvDeviceStatus }>(
-    `INSERT INTO public.tv_devices (device_key, name, last_seen_at)
-     VALUES ($1, $2, now())
+    `INSERT INTO public.tv_devices (device_key, last_seen_at)
+     VALUES ($1, now())
      ON CONFLICT (device_key) DO UPDATE
-       SET last_seen_at = now(),
-           name = COALESCE(EXCLUDED.name, public.tv_devices.name)
+       SET last_seen_at = now()
      RETURNING id, status`,
-    [deviceKey, name ?? null],
+    [deviceKey],
   );
   if (!row) throw new Error("[db] findOrCreateDevice: no row returned");
   return row;
@@ -141,33 +140,52 @@ export async function expireIfStale(row: TvSessionRow): Promise<TvSessionStatus>
 /**
  * Attach an authenticated user. Guarded on `status = 'waiting'` so the update
  * itself is the concurrency check: two phones racing the same code means
- * exactly one gets a row back.
+ * exactly one gets a row back. The approving sign-in must still exist in the
+ * same statement, so an approval racing "sign out everywhere" either lands
+ * before it (and is ended by it) or not at all.
  */
 export async function markAuthenticated(
   id: string,
   userId: string,
+  approvingSessionId: string,
 ): Promise<TvSessionRow | null> {
   return queryOne<TvSessionRow>(
     `UPDATE public.tv_sessions
      SET status = 'authenticated', user_id = $2, authenticated_at = now()
      WHERE id = $1 AND status = 'waiting' AND expires_at > now()
+       AND EXISTS (
+         SELECT 1 FROM public.auth_sessions a
+         WHERE a.id = $3 AND a.user_id = $2
+           AND (a.expires_at IS NULL OR a.expires_at > now())
+       )
      RETURNING ${SESSION_COLUMNS}`,
-    [id, userId],
+    [id, userId, approvingSessionId],
   );
 }
 
-/** Record the auth session minted for the TV and mark the pairing complete. */
+/**
+ * Record the auth session minted for the TV and mark the pairing complete.
+ * Returns the TV sign-in this one replaced, which the caller revokes, so a
+ * pairing never leaves a live sign-in it no longer points at (two claims at
+ * once included: the row lock orders them). Null when the pairing is no
+ * longer live.
+ */
 export async function markReady(
   id: string,
-  authSessionId: string | null,
-): Promise<TvSessionRow | null> {
-  return queryOne<TvSessionRow>(
-    `UPDATE public.tv_sessions
+  authSessionId: string,
+): Promise<{ replacedSessionId: string | null } | null> {
+  const row = await queryOne<{ replaced_session_id: string | null }>(
+    `WITH previous AS (
+       SELECT id, auth_session_id FROM public.tv_sessions WHERE id = $1 FOR UPDATE
+     )
+     UPDATE public.tv_sessions s
      SET status = 'ready', auth_session_id = $2, last_seen_at = now()
-     WHERE id = $1 AND status IN ('authenticated', 'ready')
-     RETURNING ${SESSION_COLUMNS}`,
+     FROM previous
+     WHERE s.id = previous.id AND s.status IN ('authenticated', 'ready')
+     RETURNING previous.auth_session_id AS replaced_session_id`,
     [id, authSessionId],
   );
+  return row ? { replacedSessionId: row.replaced_session_id } : null;
 }
 
 /** Tear the pairing down. Terminal — the TV must create a new session. */
@@ -191,6 +209,29 @@ export async function revokeTvAuthSession(authSessionId: string): Promise<void> 
   }
 }
 
+/** End a pairing and sign out the TV it belongs to. */
+export async function endPairing(id: string, authSessionId: string | null): Promise<void> {
+  await markEnded(id);
+  if (authSessionId) await revokeTvAuthSession(authSessionId);
+}
+
+/**
+ * End every pairing of a user and revoke the TV sign-ins they point at, for
+ * "sign out everywhere" and password resets.
+ */
+export async function endTvPairingsForUser(userId: string): Promise<void> {
+  await execute(
+    `WITH ended AS (
+       UPDATE public.tv_sessions SET status = 'ended'
+       WHERE user_id = $1 AND status IN ('waiting', 'authenticated', 'ready')
+       RETURNING auth_session_id
+     )
+     DELETE FROM public.auth_sessions
+     WHERE id IN (SELECT auth_session_id FROM ended WHERE auth_session_id IS NOT NULL)`,
+    [userId],
+  );
+}
+
 /** Best-effort liveness ping from the TV's status poll. */
 export async function touchLastSeen(
   id: string,
@@ -209,21 +250,24 @@ export async function touchLastSeen(
 }
 
 /**
- * Retire any other sessions still waiting on the same device, so a TV that
- * reloads repeatedly doesn't leave a trail of live codes pointing at it.
+ * Retire the code this browser was showing before, so a TV that reloads
+ * repeatedly doesn't leave a trail of live codes pointing at it. Only the
+ * session behind the browser's own secret is touched: a device key alone is
+ * public, and must not end the codes another browser shows.
  */
-export async function endOtherWaitingSessions(
+export async function endPreviousWaitingSession(
   deviceId: string,
+  previousSecretHash: string,
   keepSessionId: string,
 ): Promise<void> {
   try {
     await execute(
       `UPDATE public.tv_sessions SET status = 'ended'
-       WHERE device_id = $1 AND id <> $2 AND status = 'waiting'`,
-      [deviceId, keepSessionId],
+       WHERE device_id = $1 AND secret_hash = $2 AND id <> $3 AND status = 'waiting'`,
+      [deviceId, previousSecretHash, keepSessionId],
     );
   } catch (err) {
-    console.error("[db] endOtherWaitingSessions:", err);
+    console.error("[db] endPreviousWaitingSession:", err);
   }
 }
 
@@ -236,11 +280,44 @@ export async function findPairedUserName(userId: string): Promise<string | null>
   return row?.name ?? null;
 }
 
-/** Sessions for a user (not currently surfaced in the UI; useful for support). */
-export async function listSessionsForUser(userId: string): Promise<TvSessionRow[]> {
-  return query<TvSessionRow>(
-    `SELECT ${SESSION_COLUMNS} FROM public.tv_sessions
-     WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
-    [userId],
+/** A live pairing as the account's owner sees it in Settings. */
+export interface TvPairingRow {
+  id: string;
+  authenticated_at: string;
+  last_seen_at: string | null;
+  device_key: string | null;
+}
+
+/** The user's live pairings approved after `cutoffIso`, newest first. */
+export async function listActivePairingsForUser(
+  userId: string,
+  cutoffIso: string,
+): Promise<TvPairingRow[]> {
+  return query<TvPairingRow>(
+    `SELECT s.id, s.authenticated_at, s.last_seen_at, d.device_key
+     FROM public.tv_sessions s
+     LEFT JOIN public.tv_devices d ON d.id = s.device_id
+     WHERE s.user_id = $1
+       AND s.status IN ('authenticated', 'ready')
+       AND s.authenticated_at > $2
+     ORDER BY s.authenticated_at DESC
+     LIMIT 20`,
+    [userId, cutoffIso],
   );
+}
+
+/**
+ * End one of the user's live pairings and sign out its TV. False when the
+ * pairing is not theirs or no longer live.
+ */
+export async function endPairingForUser(id: string, userId: string): Promise<boolean> {
+  const row = await queryOne<{ auth_session_id: string | null }>(
+    `UPDATE public.tv_sessions SET status = 'ended'
+     WHERE id = $1 AND user_id = $2 AND status IN ('authenticated', 'ready')
+     RETURNING auth_session_id`,
+    [id, userId],
+  );
+  if (!row) return false;
+  if (row.auth_session_id) await revokeTvAuthSession(row.auth_session_id);
+  return true;
 }

@@ -15,6 +15,8 @@ import { invalidateFavorites } from "@/features/games/useFavorites";
 interface SessionState {
   user: User | null;
   isAuthenticated: boolean;
+  /** A paired TV's sign-in: it may play, but account changes answer 401. */
+  isTvSignIn: boolean;
   /** True until the initial session-restore (`/api/auth/me`) settles. */
   isLoading: boolean;
   /** True after the user signs out or deletes the account here; the caller handles navigation. */
@@ -44,6 +46,7 @@ const SessionContext = createContext<SessionState | null>(null);
  */
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [isTvSignIn, setIsTvSignIn] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [signedOut, setSignedOut] = useState(false);
 
@@ -52,8 +55,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       authService
         .me()
         .then(
-          (me) => setUser(me),
-          () => setUser(null),
+          (me) => {
+            setUser(me?.user ?? null);
+            setIsTvSignIn(me?.tvSignIn ?? false);
+          },
+          () => {
+            setUser(null);
+            setIsTvSignIn(false);
+          },
         )
         .finally(() => setIsLoading(false)),
     [],
@@ -66,6 +75,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const next = await authService.login(email, password);
     setUser(next);
+    setIsTvSignIn(false);
     setSignedOut(false);
     return next;
   }, []);
@@ -74,37 +84,40 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     async (displayName: string, email: string, password: string) => {
       const next = await authService.register(displayName, email, password);
       setUser(next);
+      setIsTvSignIn(false);
       setSignedOut(false);
       return next;
     },
     [],
   );
 
-  const logout = useCallback(async () => {
-    await authService.logout();
+  const endLocalSession = useCallback(() => {
     setSignedOut(true);
     setUser(null);
+    setIsTvSignIn(false);
     invalidateFavorites();
   }, []);
+
+  const logout = useCallback(async () => {
+    await authService.logout();
+    endLocalSession();
+  }, [endLocalSession]);
 
   const logoutAll = useCallback(async () => {
     await authService.logoutAll();
-    setSignedOut(true);
-    setUser(null);
-    invalidateFavorites();
-  }, []);
+    endLocalSession();
+  }, [endLocalSession]);
 
   const deleteAccount = useCallback(async (password: string) => {
     await authService.deleteAccount(password);
-    setSignedOut(true);
-    setUser(null);
-    invalidateFavorites();
-  }, []);
+    endLocalSession();
+  }, [endLocalSession]);
 
   const value = useMemo<SessionState>(
     () => ({
       user,
       isAuthenticated: user !== null,
+      isTvSignIn,
       isLoading,
       signedOut,
       login,
@@ -114,7 +127,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       deleteAccount,
       refresh,
     }),
-    [user, isLoading, signedOut, login, signup, logout, logoutAll, deleteAccount, refresh],
+    [user, isTvSignIn, isLoading, signedOut, login, signup, logout, logoutAll, deleteAccount, refresh],
   );
 
   return (

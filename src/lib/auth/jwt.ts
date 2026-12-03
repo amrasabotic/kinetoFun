@@ -19,7 +19,7 @@ function encodedKey(): Uint8Array {
 
 /** Sign a session token. Always includes the user id (`sub`) and an expiry. */
 export async function signToken(
-  claims: { sub: string; email: string; name: string; role?: string; sid?: string },
+  claims: { sub: string; email: string; name: string; role?: string; sid?: string; scope?: "tv" },
   maxAgeSeconds: number = authConfig.maxAgeSeconds,
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
@@ -28,6 +28,7 @@ export async function signToken(
     name: claims.name,
     ...(claims.role ? { role: claims.role } : {}),
     ...(claims.sid ? { sid: claims.sid } : {}),
+    ...(claims.scope === "tv" ? { scope: "tv" } : {}),
   })
     .setProtectedHeader({ alg: ALG })
     .setSubject(claims.sub)
@@ -61,6 +62,7 @@ export async function verifyToken(token: string): Promise<JwtPayload | null> {
         ? (payload.role as "admin" | "superadmin")
         : "user",
       sid: typeof payload.sid === "string" ? payload.sid : undefined,
+      ...(payload.scope === "tv" ? { scope: "tv" as const } : {}),
       iat: payload.iat,
       exp: payload.exp,
     };

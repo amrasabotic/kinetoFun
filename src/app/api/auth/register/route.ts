@@ -71,10 +71,20 @@ export async function POST(request: Request) {
     const record = await repo.create({ name, email, passwordHash });
     const user = toAuthUser(record);
 
-    await createSession(user, {
-      ip,
-      userAgent: request.headers.get("user-agent"),
-    });
+    // The account exists from here on: a failed sign-in must not read as a
+    // failed sign-up, or a retry meets "this email already exists".
+    try {
+      await createSession(user, {
+        ip,
+        userAgent: request.headers.get("user-agent"),
+      });
+    } catch (err) {
+      console.error("[auth] register: account created, sign-in failed:", err);
+      return NextResponse.json(
+        { error: "Your account was created, but signing you in failed. Please sign in." } satisfies AuthError,
+        { status: 500 },
+      );
+    }
     return NextResponse.json({ user } satisfies AuthSuccess, { status: 201 });
   } catch (err) {
     console.error("[auth] register failed:", err);

@@ -83,7 +83,7 @@ const getInitialized = () => initialized;
 const getNotInitialized = () => false;
 
 export function useSettings() {
-  const { user } = useSession();
+  const { user, isTvSignIn } = useSession();
   const current = useSyncExternalStore(subscribe, getSettings, getDefaultSettings);
   const isLoaded = useSyncExternalStore(subscribe, getInitialized, getNotInitialized);
 
@@ -103,7 +103,8 @@ export function useSettings() {
     (updates: Partial<DisplaySettings>): void => {
       setSettings({ ...settings, ...updates });
 
-      if (user) {
+      // A TV's sign-in may not change the account, so it keeps the choice locally.
+      if (user && !isTvSignIn) {
         fetch("/api/auth/me", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -113,7 +114,7 @@ export function useSettings() {
         });
       }
     },
-    [user],
+    [user, isTvSignIn],
   );
 
   return {

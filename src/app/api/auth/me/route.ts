@@ -1,34 +1,37 @@
 // GET /api/auth/me — validate the session token and return the current user.
 // This is the secure check (verifies the JWT AND loads the user from the DB),
-// and powers the frontend's auto session-restore on refresh.
+// and powers the frontend's auto session-restore on refresh. A paired TV's
+// sign-in gets its user here too, with `scope: "tv"` so screens can hide what
+// it may not do.
 // PATCH /api/auth/me — update user profile fields (username, bio, avatar_color).
 // DELETE /api/auth/me — permanently delete the caller's own account.
+// Both changes need a full sign-in; a TV's gets 401.
 
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { getAccountUser, getCurrentSession } from "@/lib/auth/dal";
 import { getUserRepository } from "@/lib/auth/repository";
 import { toAuthUser } from "@/lib/auth/serialize";
 import { verifyPassword } from "@/lib/auth/password";
 import { destroySession } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/auth/rate-limit";
 import { tooManyRequests } from "@/lib/auth/http";
-import type { AuthError, AuthSuccess } from "@/types/auth";
+import type { AuthError, AuthSuccess, CurrentUserResponse } from "@/types/auth";
 import { isAvatarColor } from "@/lib/avatar-colors";
 
 // Always evaluated at request time (reads the session cookie); never cached.
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const user = await getCurrentUser();
+  const session = await getCurrentSession();
 
   // Signed out is a normal answer here, so no 401 noise in the browser console.
-  if (!user) return NextResponse.json({ user: null });
+  if (!session) return NextResponse.json({ user: null });
 
-  return NextResponse.json({ user } satisfies AuthSuccess);
+  return NextResponse.json({ user: session.user, scope: session.scope } satisfies CurrentUserResponse);
 }
 
 export async function PATCH(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getAccountUser();
 
   if (!user) {
     return NextResponse.json(
@@ -139,7 +142,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getAccountUser();
 
   if (!user) {
     return NextResponse.json(

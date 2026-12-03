@@ -1,4 +1,4 @@
-// POST /api/tv/session  { deviceKey?, name? }
+// POST /api/tv/session  { deviceKey? }
 //   → { sessionId, pairingCode, expiresAt, joinUrl }  (+ sets kf_tv_secret)
 //
 // Called by the TV itself (Chromium on a Raspberry Pi, or a desktop browser
@@ -15,6 +15,7 @@ import { tooManyRequests } from "@/lib/auth/http";
 import { siteOrigin } from "@/lib/http/site-origin";
 import { DEVICE_KEY_PATTERN } from "@/lib/tv/device-key-format";
 import { setTvSecretCookie } from "@/lib/tv/request";
+import { TV_SECRET_COOKIE } from "@/lib/tv/secret-cookie";
 import {
   generateAnonymousDeviceKey,
   generateTvSecret,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/tv/pairing";
 import {
   createTvSession,
-  endOtherWaitingSessions,
+  endPreviousWaitingSession,
   findOrCreateDevice,
 } from "@/lib/data/tv-repository";
 
@@ -32,7 +33,6 @@ const createSchema = z.object({
   // A real device sends its stable key (e.g. 'KF-TV-001'). A browser simulating
   // a TV may omit it, in which case we mint an anonymous one.
   deviceKey: z.string().regex(DEVICE_KEY_PATTERN, "Invalid input").optional(),
-  name: z.string().trim().min(1).max(80).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const deviceKey = parsed.data.deviceKey ?? generateAnonymousDeviceKey();
-    const device = await findOrCreateDevice(deviceKey, parsed.data.name ?? null);
+    const device = await findOrCreateDevice(deviceKey);
 
     // A retired unit must not start new pairings.
     if (device.status === "retired") {
@@ -76,8 +76,12 @@ export async function POST(request: NextRequest) {
     });
 
     // A TV that reloaded left its previous code on screen for nobody; retire it
-    // so only the code currently displayed is scannable.
-    await endOtherWaitingSessions(device.id, session.id);
+    // so only the code currently displayed is scannable. The browser's own
+    // previous secret names that code.
+    const previousSecret = request.cookies.get(TV_SECRET_COOKIE)?.value;
+    if (previousSecret) {
+      await endPreviousWaitingSession(device.id, hashTvSecret(previousSecret), session.id);
+    }
 
     // Replaces the cookie of any earlier session on this browser.
     await setTvSecretCookie(tvSecret);

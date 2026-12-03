@@ -11,7 +11,7 @@ describe("tvSecretCookieOptions", () => {
     expect(options.sameSite).toBe("strict");
     expect(options.path).toBe("/api/tv");
     expect(options.maxAge).toBe(TV_SECRET_MAX_AGE_SECONDS);
-    expect(TV_SECRET_MAX_AGE_SECONDS).toBe(34_560_000);
+    expect(TV_SECRET_MAX_AGE_SECONDS).toBe(7_862_400);
   });
 
   it("is Secure exactly when the sign-in cookie is", () => {
