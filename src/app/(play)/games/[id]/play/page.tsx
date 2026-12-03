@@ -46,12 +46,12 @@ interface ScoreResponse {
 async function postScore(
   gameId: string,
   score: number,
-  sessionId: string | null,
+  sessionId: string,
 ): Promise<ScoreResponse> {
   const res = await fetch("/api/scores", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ gameId, score, ...(sessionId && { sessionId }) }),
+    body: JSON.stringify({ gameId, score, sessionId }),
   });
   if (!res.ok && res.status !== 401) {
     const body = await res.json().catch(() => ({}));
@@ -179,6 +179,12 @@ function GameLaunchContent() {
     if (!game) return;
     setPhase("submitting");
     try {
+      // The server only accepts a score for a play session, and this visit's
+      // session never started.
+      if (!sessionIdRef.current) {
+        toast.error(pl.saveFailed);
+        return;
+      }
       // Submit before ending the session: the server checks the session when
       // deciding whether this game earns tickets.
       const result = await postScore(game.id, score, sessionIdRef.current);

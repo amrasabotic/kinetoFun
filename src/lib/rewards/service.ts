@@ -16,7 +16,9 @@ import {
   STREAK_BONUS_CAP_DAYS,
   STREAK_TICKETS_PER_DAY,
   TICKETS_PER_GAME,
+  XP_PER_LEVEL,
   toBadgeSummary,
+  xpForScore,
   type BadgeStats,
   type BadgeSummary,
   type AchievementSyncResult,
@@ -41,7 +43,7 @@ export type IneligibleReason =
   | "already_rewarded";
 
 export type AwardOutcome =
-  | { eligible: true; result: GameRewardResult }
+  | { eligible: true; result: GameRewardResult; xpEarned: number }
   | { eligible: false; reason: IneligibleReason };
 
 // Streak days and the daily limit use UTC calendar days so the result does not
@@ -195,7 +197,7 @@ export async function readBalance(client: PoolClient, userId: string): Promise<n
 }
 
 /**
- * Award tickets, streak progress and badges for one finished game.
+ * Award XP, tickets, streak progress and badges for one finished game.
  *
  * `scoreId` is the score row just inserted for this game, so it can be left
  * out when comparing against the player's previous best.
@@ -239,7 +241,20 @@ export async function awardForCompletedGame(input: {
       { gameId, sessionId },
     );
     if (!firstPayout) return { eligible: false, reason: "already_rewarded" };
+
+    let xpEarned = 0;
     if (!dailyLimitReached) {
+      // XP follows the ticket rule. Plain SQL on this transaction: the
+      // increment_user_xp database function fails on every call, and its
+      // error would roll back the tickets too.
+      xpEarned = xpForScore(score);
+      await client.query(
+        `UPDATE public.users
+         SET xp = xp + $2, level = (xp + $2) / $3 + 1, updated_at = now()
+         WHERE id = $1`,
+        [userId, xpEarned, XP_PER_LEVEL],
+      );
+
       lines.push({ reason: "game_complete", label: REASON_LABELS.game_complete, amount: TICKETS_PER_GAME });
 
       const prior = await client.query<{ best: string | null; plays: string }>(
@@ -278,6 +293,7 @@ export async function awardForCompletedGame(input: {
 
     return {
       eligible: true,
+      xpEarned,
       result: {
         ticketsEarned: lines.reduce((sum, l) => sum + l.amount, 0),
         lines,
@@ -292,8 +308,9 @@ export async function awardForCompletedGame(input: {
 
 /**
  * Record in-game achievements reported by the play page. Unknown ids are
- * ignored, and the player must have played the game on this account at least
- * once, so ids cannot be claimed for games the account never opened.
+ * ignored. A session of this game must have started on this account at least
+ * MIN_SESSION_SECONDS ago, so ids cannot be claimed for a game the account has
+ * not played; until then the sync is deferred and records nothing.
  *
  * The ids come from the game's browser storage, which belongs to the browser
  * rather than the account: on a shared device a second account can collect
@@ -304,7 +321,7 @@ export async function syncGameAchievements(input: {
   userId: string;
   gameId: string;
   achievementIds: string[];
-}): Promise<AchievementSyncResult | null> {
+}): Promise<AchievementSyncResult> {
   const { userId, gameId } = input;
   const valid = [...new Set(input.achievementIds)]
     .map((id) => findGameAchievement(gameId, id))
@@ -314,10 +331,20 @@ export async function syncGameAchievements(input: {
     await client.query(`SELECT 1 FROM public.users WHERE id = $1 FOR UPDATE`, [userId]);
 
     const played = await client.query(
-      `SELECT 1 FROM public.game_sessions WHERE user_id = $1 AND game_id = $2 LIMIT 1`,
-      [userId, gameId],
+      `SELECT 1 FROM public.game_sessions
+       WHERE user_id = $1 AND game_id = $2 AND started_at <= now() - make_interval(secs => $3)
+       LIMIT 1`,
+      [userId, gameId, MIN_SESSION_SECONDS],
     );
-    if (played.rowCount === 0) return null;
+    if (played.rowCount === 0) {
+      return {
+        newAchievements: [],
+        newBadges: [],
+        ticketsEarned: 0,
+        balance: await readBalance(client, userId),
+        deferred: true,
+      };
+    }
 
     const lines: RewardLine[] = [];
     const newAchievements: AchievementSyncResult["newAchievements"] = [];

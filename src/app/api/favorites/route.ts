@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { addFavorite, listFavoriteGameIds } from "@/lib/data/favorites-repository";
+import { playerWriteLimited } from "@/lib/http/player-write-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = playerWriteLimited("favorites", user.id);
+  if (limited) return limited;
 
   let body: unknown;
   try {

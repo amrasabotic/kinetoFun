@@ -3,7 +3,10 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { gameIdSchema } from "@/lib/data/game-schema";
+import { isPlayableGame } from "@/lib/data/games-repository";
 import { upsertRating, getUserRating } from "@/lib/data/ratings-repository";
+import { playerWriteLimited } from "@/lib/http/player-write-limit";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +47,15 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id: gameId } = await params;
+  const limited = playerWriteLimited("rating", user.id);
+  if (limited) return limited;
+
+  const { id } = await params;
+  const gameIdResult = gameIdSchema.safeParse(id);
+  if (!gameIdResult.success) {
+    return NextResponse.json({ error: "This game isn't available." }, { status: 404 });
+  }
+  const gameId = gameIdResult.data;
 
   let body: unknown;
   try {
@@ -62,6 +73,9 @@ export async function POST(
   }
 
   try {
+    if (!(await isPlayableGame(gameId))) {
+      return NextResponse.json({ error: "This game isn't available." }, { status: 404 });
+    }
     const rating = await upsertRating(user.id, gameId, parsed.data.score);
     return NextResponse.json({ rating }, { status: 200 });
   } catch (err) {

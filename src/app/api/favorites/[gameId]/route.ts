@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { removeFavorite } from "@/lib/data/favorites-repository";
+import { playerWriteLimited } from "@/lib/http/player-write-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,9 @@ export async function DELETE(
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = playerWriteLimited("favorites", user.id);
+  if (limited) return limited;
 
   const { gameId } = await params;
 

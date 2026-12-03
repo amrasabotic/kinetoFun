@@ -6,7 +6,9 @@ import { GAME_ACHIEVEMENTS, readUnlockedAchievements } from "@/lib/rewards/game-
 /**
  * Send the achievements this browser has unlocked for a game, plus any ids the
  * game reported directly. Ids already in `alreadySent` are skipped, and the
- * request is not made when there is nothing new. Never throws.
+ * request is not made when there is nothing new. A deferred answer (no session
+ * has run long enough yet) leaves the ids unsent, so a later call sends them
+ * again. Never throws.
  */
 export async function syncAchievements(
   gameId: string,
@@ -30,8 +32,10 @@ export async function syncAchievements(
       body: JSON.stringify({ gameId, achievementIds: pending }),
     });
     if (!res.ok) return null;
+    const result = (await res.json()) as AchievementSyncResult;
+    if (result.deferred) return null;
     pending.forEach((id) => alreadySent.add(id));
-    return (await res.json()) as AchievementSyncResult;
+    return result;
   } catch {
     return null;
   }

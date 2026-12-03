@@ -116,6 +116,21 @@ export async function getGameById(id: string): Promise<Game | null> {
   }
 }
 
+/** True when the game exists and players may open it. */
+export async function isPlayableGame(id: string): Promise<boolean> {
+  try {
+    const row = await queryOne(
+      `SELECT 1 FROM public.games WHERE id = $1 AND status = 'published'`,
+      [id],
+    );
+    return row !== null;
+  } catch (err) {
+    if (!isUndefinedColumn(err)) throw err;
+    const row = await queryOne(`SELECT 1 FROM public.games WHERE id = $1`, [id]);
+    return row !== null;
+  }
+}
+
 function toGameRow(game: Game): Record<string, unknown> {
   return {
     id: game.id,

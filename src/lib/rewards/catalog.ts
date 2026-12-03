@@ -13,9 +13,9 @@ export const NEW_GAME_BONUS = 3;
 export const STREAK_TICKETS_PER_DAY = 2;
 export const STREAK_BONUS_CAP_DAYS = 7;
 /**
- * Finished games that earn tickets per UTC day. Later games still count
+ * Finished games that earn tickets and XP per UTC day. Later games still count
  * towards streaks and badges but pay nothing, which caps how fast a single
- * account can farm tickets by replaying a short game.
+ * account can farm tickets or levels by replaying a short game.
  */
 export const MAX_REWARDED_GAMES_PER_DAY = 20;
 /**
@@ -24,6 +24,20 @@ export const MAX_REWARDED_GAMES_PER_DAY = 20;
  * completing sessions in a tight loop.
  */
 export const MIN_SESSION_SECONDS = 15;
+/**
+ * Highest score the API accepts. Games score far below it; it bounds how far
+ * one account can push a leaderboard.
+ */
+export const MAX_SCORE = 10_000_000;
+/** Level = floor(xp / XP_PER_LEVEL) + 1. */
+export const XP_PER_LEVEL = 1000;
+/** XP for one rewarded game comes from its score, within these bounds. */
+export const XP_PER_GAME_MIN = 10;
+export const XP_PER_GAME_MAX = XP_PER_LEVEL;
+
+export function xpForScore(score: number): number {
+  return Math.min(XP_PER_GAME_MAX, Math.max(XP_PER_GAME_MIN, Math.floor(score / 10)));
+}
 
 export type RewardReason =
   | "game_complete"
@@ -151,6 +165,11 @@ export interface AchievementSyncResult {
   newBadges: BadgeSummary[];
   ticketsEarned: number;
   balance: number;
+  /**
+   * True when nothing was recorded because no session of this game has run
+   * long enough yet. The client sends the same ids again later.
+   */
+  deferred?: boolean;
 }
 
 /** Result of GET /api/rewards. */

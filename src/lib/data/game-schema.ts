@@ -1,7 +1,16 @@
-// Shared zod schema for admin game create/update. Mirrors the `Game` type.
+// Shared zod schemas for games: the admin create/update form (mirrors the
+// `Game` type) and the game id the player routes accept.
 
 import { z } from "zod";
 import type { Game } from "@/types";
+
+/** A game id sent by a player route: the admin form's slug rule, bounded. */
+export const gameIdSchema = z
+  .string({ error: "gameId is required" })
+  .trim()
+  .min(1, "gameId is required")
+  .max(64, "This game isn't available.")
+  .regex(/^[a-z0-9-]+$/, "This game isn't available.");
 
 export const gameSchema = z.object({
   id: z

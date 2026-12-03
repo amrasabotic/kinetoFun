@@ -1,21 +1,31 @@
-// POST /api/scores  { gameId: string, score: number, sessionId?: string }
-// Requires an active session (httpOnly cookie). When the play session id is
-// supplied, the finished game also earns tickets, streak progress and badges.
+// POST /api/scores  { gameId: string, score: number, sessionId: string }
+// Requires an active session (httpOnly cookie) and the play session the score
+// belongs to. A finished session of at least the minimum length also earns
+// XP, tickets, streak progress and badges, once.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { submitScore } from "@/lib/data/scores-repository";
-import { getUserRepository } from "@/lib/auth/repository";
+import { gameIdSchema } from "@/lib/data/game-schema";
+import { isPlayableGame } from "@/lib/data/games-repository";
+import { isOwnedSession } from "@/lib/data/sessions-repository";
+import { playerWriteLimited } from "@/lib/http/player-write-limit";
 import { awardForCompletedGame } from "@/lib/rewards/service";
-import type { GameRewardResult } from "@/lib/rewards/catalog";
+import { MAX_SCORE, type GameRewardResult } from "@/lib/rewards/catalog";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+const SESSION_NOT_FOUND = "This play session was not found.";
+
 const scoreSchema = z.object({
-  gameId: z.string().min(1, "gameId is required"),
-  score: z.number().int().min(0, "score must be a non-negative integer"),
-  sessionId: z.string().uuid().optional(),
+  gameId: gameIdSchema,
+  score: z
+    .number()
+    .int("score must be a non-negative integer")
+    .min(0, "score must be a non-negative integer")
+    .max(MAX_SCORE, "Score is out of range."),
+  sessionId: z.string({ error: SESSION_NOT_FOUND }).uuid(SESSION_NOT_FOUND),
 });
 
 export async function POST(request: NextRequest) {
@@ -23,6 +33,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = playerWriteLimited("score", user.id);
+  if (limited) return limited;
 
   let body: unknown;
   try {
@@ -41,33 +54,33 @@ export async function POST(request: NextRequest) {
 
   try {
     const { gameId, score: points, sessionId } = parsed.data;
-    const score = await submitScore(user.id, gameId, points);
-
-    // Award XP: formula = max(10, floor(score / 10))
-    const xpEarned = Math.max(10, Math.floor(points / 10));
-    try {
-      await getUserRepository().addXp(user.id, xpEarned);
-    } catch (xpErr) {
-      console.error("[api] Failed to award XP:", xpErr);
-      // Don't fail the entire request if XP award fails — score is still valid
+    if (!(await isPlayableGame(gameId))) {
+      return NextResponse.json({ error: "This game isn't available." }, { status: 404 });
+    }
+    if (!(await isOwnedSession(sessionId, user.id, gameId))) {
+      return NextResponse.json({ error: SESSION_NOT_FOUND }, { status: 404 });
     }
 
-    // Rewards are best-effort in the same way: a failure here must not lose
-    // the score the player just earned.
+    const score = await submitScore(user.id, gameId, points);
+
+    // Rewards are best-effort: a failure here must not lose the score the
+    // player just earned.
+    let xpEarned = 0;
     let rewards: GameRewardResult | null = null;
-    if (sessionId) {
-      try {
-        const outcome = await awardForCompletedGame({
-          userId: user.id,
-          gameId,
-          sessionId,
-          scoreId: score.id,
-          score: points,
-        });
-        if (outcome.eligible) rewards = outcome.result;
-      } catch (rewardErr) {
-        console.error("[api] Failed to award tickets:", rewardErr);
+    try {
+      const outcome = await awardForCompletedGame({
+        userId: user.id,
+        gameId,
+        sessionId,
+        scoreId: score.id,
+        score: points,
+      });
+      if (outcome.eligible) {
+        xpEarned = outcome.xpEarned;
+        rewards = outcome.result;
       }
+    } catch (rewardErr) {
+      console.error("[api] Failed to award rewards:", rewardErr);
     }
 
     return NextResponse.json({ score, xpEarned, rewards }, { status: 201 });

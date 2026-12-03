@@ -3,14 +3,17 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { gameIdSchema } from "@/lib/data/game-schema";
+import { isPlayableGame } from "@/lib/data/games-repository";
 import { createSession } from "@/lib/data/sessions-repository";
+import { playerWriteLimited } from "@/lib/http/player-write-limit";
 import { getWorldAccess } from "@/lib/rewards/shop-service";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
 const startSchema = z.object({
-  gameId: z.string().min(1, "gameId is required"),
+  gameId: gameIdSchema,
 });
 
 export async function POST(request: NextRequest) {
@@ -18,6 +21,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = playerWriteLimited("game-session", user.id);
+  if (limited) return limited;
 
   let body: unknown;
   try {
@@ -34,19 +40,23 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Secret worlds must be unlocked first. Admins skip the check so they can
-  // test locked games without spending tickets.
-  if (user.role !== "admin" && user.role !== "superadmin") {
-    const access = await getWorldAccess(user.id, parsed.data.gameId);
-    if (!access.open) {
-      return NextResponse.json(
-        { error: "This secret world is locked.", locked: true, unlockCost: access.unlockCost },
-        { status: 403 },
-      );
-    }
-  }
-
   try {
+    if (!(await isPlayableGame(parsed.data.gameId))) {
+      return NextResponse.json({ error: "This game isn't available." }, { status: 404 });
+    }
+
+    // Secret worlds must be unlocked first. Admins skip the check so they can
+    // test locked games without spending tickets.
+    if (user.role !== "admin" && user.role !== "superadmin") {
+      const access = await getWorldAccess(user.id, parsed.data.gameId);
+      if (!access.open) {
+        return NextResponse.json(
+          { error: "This secret world is locked.", locked: true, unlockCost: access.unlockCost },
+          { status: 403 },
+        );
+      }
+    }
+
     const sessionId = await createSession(user.id, parsed.data.gameId);
     return NextResponse.json({ sessionId }, { status: 201 });
   } catch (err) {

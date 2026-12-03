@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { playerWriteLimited } from "@/lib/http/player-write-limit";
 import type { AuthUser } from "@/types/auth";
 import { ShopError } from "./shop-service";
 
@@ -20,6 +21,9 @@ export async function handleShopPost<T>(
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = playerWriteLimited("shop", user.id);
+  if (limited) return limited;
 
   let raw: unknown;
   try {

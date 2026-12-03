@@ -16,13 +16,32 @@ export async function createSession(
   return row.id;
 }
 
+/**
+ * True when the session belongs to this user and game. The status is not
+ * checked: the play page ends a session when the tab is hidden, and the game
+ * can still finish and submit its score afterwards.
+ */
+export async function isOwnedSession(
+  sessionId: string,
+  userId: string,
+  gameId: string,
+): Promise<boolean> {
+  const row = await queryOne(
+    `SELECT 1 FROM public.game_sessions
+     WHERE id = $1 AND user_id = $2 AND game_id = $3`,
+    [sessionId, userId, gameId],
+  );
+  return row !== null;
+}
+
+/** Ends an active session; a session that has already ended keeps its end time. */
 export async function endSession(
   sessionId: string,
   userId: string,
 ): Promise<void> {
   const row = await queryOne<{ started_at: string }>(
     `SELECT started_at FROM public.game_sessions
-     WHERE id = $1 AND user_id = $2`,
+     WHERE id = $1 AND user_id = $2 AND status = 'active'`,
     [sessionId, userId],
   );
   if (!row) return;
@@ -33,7 +52,7 @@ export async function endSession(
   await execute(
     `UPDATE public.game_sessions
      SET status = 'ended', ended_at = $1
-     WHERE id = $2 AND user_id = $3`,
+     WHERE id = $2 AND user_id = $3 AND status = 'active'`,
     [endedAt, sessionId, userId],
   );
 }

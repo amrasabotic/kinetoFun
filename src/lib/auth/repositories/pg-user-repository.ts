@@ -70,18 +70,6 @@ export class PgUserRepository implements UserRepository {
     return row;
   }
 
-  async addXp(
-    id: string,
-    amount: number,
-  ): Promise<{ xp: number; level: number }> {
-    const rows = await query<{ xp: number; level: number }>(
-      `SELECT xp, level FROM public.increment_user_xp($1::uuid, $2::int)`,
-      [id, amount],
-    );
-    if (!rows.length) throw new Error("[db] addXp: no result returned");
-    return { xp: rows[0].xp, level: rows[0].level };
-  }
-
   async updatePassword(id: string, passwordHash: string): Promise<void> {
     await query(
       `UPDATE public.users SET password_hash = $1 WHERE id = $2`,
