@@ -43,9 +43,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-ap
   <div id="cam-lbl">📷 HAND CAM</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1620248257/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1640029074/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/drawing_utils-0.3.1620248257/drawing_utils.js" crossorigin="anonymous"></script>
 
 <script>
 /* ═══════════════════════════════════════════
@@ -147,7 +147,7 @@ function onHandResults(res){
 }
 
 function setupMediaPipe(){
-  const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`});
+  const hands=new Hands({locateFile:f=>`/mediapipe/hands-0.4.1646424915/${f}`});
   hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:0.7,minTrackingConfidence:0.5});
   hands.onResults(onHandResults);
   // 640x480 so a hand a few metres from a TV is still big enough to detect.

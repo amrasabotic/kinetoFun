@@ -140,7 +140,7 @@ The game uses a single full-screen HTML5 Canvas for all game elements (balloons,
 Sounds are synthesized in real-time using the Web Audio API — no audio files needed. Each balloon type has a distinct synthesized sound.
 
 ### MediaPipe
-Loaded via jsDelivr CDN. The WASM and model files are also served from CDN. After the first load, browsers cache them, enabling offline use.
+Loaded from the platform at `/mediapipe/hands-<version>/` (script, WASM and model), so the game needs no third-party CDN. The game only runs when served by the platform.
 
 ---
 

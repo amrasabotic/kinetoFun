@@ -6,7 +6,7 @@ export interface HandCursorData {
   y: number; // 0–1 normalized
 }
 
-const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const WASM_PATH = '/mediapipe/tasks-vision-0.10.14/wasm';
 const MODEL_URL =
   '/mediapipe/models/hand_landmarker-float16-v1.task';
 

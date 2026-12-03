@@ -14,8 +14,8 @@ declare global {
   }
 }
 
-const MEDIAPIPE_HANDS = "https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js";
-const MEDIAPIPE_CAMERA = "https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js";
+const MEDIAPIPE_HANDS = "/mediapipe/hands-0.4.1675469240/hands.js";
+const MEDIAPIPE_CAMERA = "/mediapipe/camera_utils-0.3.1675466862/camera_utils.js";
 
 function loadScript(src: string): Promise<void> {
   return new Promise((res, rej) => {
@@ -55,7 +55,7 @@ function startTracking(): Promise<void> {
       video.playsInline = true;
 
       const hands = new window.Hands({
-        locateFile: (file: string) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+        locateFile: (file: string) => `/mediapipe/hands-0.4.1675469240/${file}`,
       });
       hands.setOptions({
         maxNumHands: 1,

@@ -160,7 +160,7 @@ html,body{width:100%;height:100%;background:var(--bg);font-family:'Nunito',sans-
 
 <div id="cursor"><div id="cursorRing"></div><div id="cursorDot"></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 <script>
 const GC  = document.getElementById('gameCanvas');
 const ctx = GC.getContext('2d');
@@ -627,7 +627,7 @@ function onHandResults(res){
     hCanvas.width=video.videoWidth||640;hCanvas.height=video.videoHeight||480;
     $('camDot').classList.add('on');$('camTxt').textContent='Live';
     badge.textContent='✋ Ready — show your hand!';
-    const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+    const hands=new Hands({locateFile:f=>`/mediapipe/hands-0.4.1675469240/${f}`});
     hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.75,minTrackingConfidence:0.65});
     hands.onResults(onHandResults);
     async function tick(){if(video.readyState>=2)await hands.send({image:video});requestAnimationFrame(tick);}

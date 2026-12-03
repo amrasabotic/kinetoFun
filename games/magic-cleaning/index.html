@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Magic Cleaning ✨</title>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1640029074/camera_utils.js" crossorigin="anonymous"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;800&display=swap');
 *{margin:0;padding:0;box-sizing:border-box}
@@ -714,7 +714,7 @@ function boot(){
   show('howScreen');
 
   const hands=new Hands({
-    locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`
+    locateFile:f=>`/mediapipe/hands-0.4.1646424915/${f}`
   });
   hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.55});
   hands.onResults(onResults);

@@ -43,10 +43,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#050a1a;
   <div id="cam-lbl">GESTURE CAM</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1620248257/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/pose-0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1640029074/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/drawing_utils-0.3.1620248257/drawing_utils.js" crossorigin="anonymous"></script>
 
 <script>
 // ── CANVAS ────────────────────────────────────────────────────────────────────
@@ -257,11 +257,11 @@ function onPoseResults(res){
 }
 
 function setupMediaPipe(){
-  const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/${f}`});
+  const hands=new Hands({locateFile:f=>`/mediapipe/hands-0.4.1646424915/${f}`});
   hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:0.7,minTrackingConfidence:0.5});
   hands.onResults(onHandResults);
 
-  const pose=new Pose({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${f}`});
+  const pose=new Pose({locateFile:f=>`/mediapipe/pose-0.5.1675469404/${f}`});
   pose.setOptions({modelComplexity:0,smoothLandmarks:true,minDetectionConfidence:0.6,minTrackingConfidence:0.5});
   pose.onResults(onPoseResults);
 

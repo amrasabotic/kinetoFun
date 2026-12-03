@@ -36,8 +36,8 @@ video { display: block; width: 160px; height: 120px; transform: scaleX(-1); obje
 </div>
 <div id="dbg"><span id="stlbl">Starting…</span></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/hands-0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script src="/mediapipe/camera_utils-0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
 <script>
 // ─── POLYFILL roundRect ──────────────────────────────────────────────────────
 (function(){
@@ -898,7 +898,7 @@ async function boot() {
     return;
   }
   try {
-    const hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+    const hands = new Hands({ locateFile: f => `/mediapipe/hands-0.4.1675469240/${f}` });
     hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.62, minTrackingConfidence: 0.55 });
     hands.onResults(onResults);
     const cam = new Camera(vidEl, { onFrame: async () => { await hands.send({ image: vidEl }); }, width: 640, height: 480 });

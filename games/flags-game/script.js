@@ -554,7 +554,7 @@ function initMediaPipe() {
   }
 
   const hands = new Hands({
-    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`,
+    locateFile: f => `/mediapipe/hands-0.4.1675469240/${f}`,
   });
 
   hands.setOptions({

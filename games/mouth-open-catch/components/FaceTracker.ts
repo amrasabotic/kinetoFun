@@ -17,9 +17,9 @@ export interface CalibrationProgress {
   openValue: number;
 }
 
-const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const WASM_PATH = '/mediapipe/tasks-vision-0.10.14/wasm';
 const MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  '/mediapipe/models/face_landmarker-float16-v1.task';
 
 // MediaPipe Face Mesh landmark indices
 const NOSE_TIP = 1;
