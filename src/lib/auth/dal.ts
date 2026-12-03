@@ -12,6 +12,7 @@ import { getSessionPayload } from "./session";
 import { getSessionRepository } from "./session-repository";
 import { getUserRepository } from "./repository";
 import { toAuthUser } from "./serialize";
+import { SESSION_RESET_PATH, isStaleSession } from "./session-reset";
 import type { AuthUser } from "@/types/auth";
 
 /** Verify the session and load the current user, or `null` if not signed in. */
@@ -33,13 +34,24 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
 });
 
 /**
+ * Redirect a visitor who failed a page check to `fallback`, unless their cookie
+ * is stale: that one goes through the reset route, which clears it. Otherwise
+ * a revoked or demoted superadmin cookie loops between `/` (which the proxy
+ * sends to the console) and the console (which sends it back to `/`).
+ */
+async function deny(fallback: string): Promise<never> {
+  const stale = isStaleSession(await getSessionPayload(), await getCurrentUser());
+  redirect(stale ? SESSION_RESET_PATH : fallback);
+}
+
+/**
  * Require an authenticated user. For Server Components / Server Actions:
  * redirects to `/login` when there is no valid session. (Route Handlers should
  * return a 401 instead — use `getCurrentUser` there.)
  */
 export const requireUser = cache(async (): Promise<AuthUser> => {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) return deny("/login");
   return user;
 });
 
@@ -49,7 +61,7 @@ export const requireUser = cache(async (): Promise<AuthUser> => {
  */
 export const requireAdmin = cache(async (): Promise<AuthUser> => {
   const user = await getCurrentUser();
-  if (!user || !["admin", "superadmin"].includes(user.role)) redirect("/");
+  if (!user || !["admin", "superadmin"].includes(user.role)) return deny("/");
   return user;
 });
 
@@ -59,6 +71,6 @@ export const requireAdmin = cache(async (): Promise<AuthUser> => {
  */
 export const requireSuperAdmin = cache(async (): Promise<AuthUser> => {
   const user = await getCurrentUser();
-  if (!user || user.role !== "superadmin") redirect("/");
+  if (!user || user.role !== "superadmin") return deny("/");
   return user;
 });

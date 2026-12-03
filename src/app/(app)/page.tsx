@@ -150,10 +150,12 @@ function HeroSection() {
             {h.subtitle}
           </p>
 
-          {/* CTAs */}
+          {/* CTAs. Sign-up is not prefetched: the landing also renders while
+              a signed-in session loads (see TopBar). */}
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row lg:justify-start">
             <Link
               href="/signup"
+              prefetch={false}
               data-focusable
               className="group inline-flex h-16 w-full items-center justify-center gap-2 rounded-full px-9 text-lg font-extrabold transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 sm:w-auto focus:outline-none"
               style={{ background: C.yellow, color: C.ink, boxShadow: "0 12px 28px rgba(255,170,40,0.45)" }}
@@ -912,6 +914,7 @@ function FinalCtaSection() {
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             href="/signup"
+            prefetch={false}
             data-focusable
             className="group inline-flex h-16 w-full items-center justify-center gap-2 rounded-full px-9 text-lg font-extrabold transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 sm:w-auto focus:outline-none"
             style={{ background: C.yellow, color: C.ink, boxShadow: "0 14px 30px rgba(0,0,0,0.25)" }}

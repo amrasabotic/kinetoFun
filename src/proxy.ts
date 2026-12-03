@@ -7,13 +7,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth/config";
 import { verifyToken } from "@/lib/auth/jwt";
+import { SESSION_RESET_PATH, SUPERADMIN_HOME } from "@/lib/auth/session-reset";
 
 /** Pages that require an authenticated session. */
 const PROTECTED_PREFIXES = ["/profile", "/settings", "/superadmin"];
 /** Auth pages a signed-in user should be bounced away from. */
 const AUTH_PAGES = ["/login", "/signup"];
-/** Where a signed-in superadmin is sent instead of the player home. */
-const SUPERADMIN_HOME = "/superadmin/dashboard";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -44,15 +43,19 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // A signed-in superadmin belongs in the console: bounce them there from the
-  // auth pages and from the player home root.
-  if (isSuperAdmin && (AUTH_PAGES.includes(pathname) || pathname === "/")) {
-    return NextResponse.redirect(new URL(SUPERADMIN_HOME, request.url));
+  // The signature alone cannot tell a revoked session from a live one, so a
+  // signed cookie on the auth pages goes through the reset route: it clears a
+  // cookie the server no longer honours and sends a valid session on to its
+  // home page (the console for a superadmin).
+  if (isAuthed && AUTH_PAGES.includes(pathname)) {
+    const url = new URL(SESSION_RESET_PATH, request.url);
+    url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(url);
   }
 
-  // Don't show login/signup to a regular signed-in user.
-  if (AUTH_PAGES.includes(pathname) && isAuthed) {
-    return NextResponse.redirect(new URL("/", request.url));
+  // A signed-in superadmin belongs in the console, not the player home.
+  if (isSuperAdmin && pathname === "/") {
+    return NextResponse.redirect(new URL(SUPERADMIN_HOME, request.url));
   }
 
   return NextResponse.next();

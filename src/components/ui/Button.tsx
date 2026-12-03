@@ -66,6 +66,7 @@ interface ButtonLinkProps {
   size?: ButtonSize;
   fullWidth?: boolean;
   className?: string;
+  prefetch?: boolean;
   children: React.ReactNode;
 }
 
@@ -75,11 +76,13 @@ export function ButtonLink({
   size = "md",
   fullWidth = false,
   className,
+  prefetch,
   children,
 }: ButtonLinkProps) {
   return (
     <Link
       href={href}
+      prefetch={prefetch}
       data-focusable
       className={cn(buttonClasses(variant, size, fullWidth), className)}
     >

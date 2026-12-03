@@ -250,8 +250,13 @@ export function TopBar() {
               </>
             ) : (
               <>
+                {/* Not prefetched: these links also render while a signed-in
+                    session loads. Such a prefetch costs a session check, and
+                    its cached redirect would turn the next /login visit into
+                    the home page. */}
                 <Link
                   href="/login"
+                  prefetch={false}
                   data-focusable
                   className="hidden rounded-full px-4 py-2 text-sm font-medium text-[#1A2E74]/85 transition-all duration-200 hover:text-[#1A2E74] focus:outline-none md:block"
                 >
@@ -259,6 +264,7 @@ export function TopBar() {
                 </Link>
                 <Link
                   href="/signup"
+                  prefetch={false}
                   data-focusable
 
                   className="hidden h-10 items-center rounded-full px-5 text-sm font-black text-white transition hover:brightness-110 hover:scale-[1.02] active:scale-100 select-none focus:outline-none md:inline-flex"
@@ -399,14 +405,17 @@ export function TopBar() {
             </div>
           ) : (
             <div className="flex flex-col gap-2">
+              {/* Not prefetched, as in the top bar: the closed panel stays in
+                  the page, so these links render while a session loads. */}
               <Link
                 href="/login"
+                prefetch={false}
                 data-focusable
                 className="flex items-center justify-center rounded-2xl border border-[#1A2E74]/10 px-5 py-3 text-sm font-semibold text-[#1A2E74]/80 transition-all duration-200 hover:bg-[#1A2E74]/08 hover:text-[#1A2E74] focus:outline-none"
               >
                 {t.common.nav.logIn}
               </Link>
-              <ButtonLink href="/signup" fullWidth className="rounded-2xl">
+              <ButtonLink href="/signup" prefetch={false} fullWidth className="rounded-2xl">
                 {t.common.nav.getStarted}
               </ButtonLink>
             </div>
